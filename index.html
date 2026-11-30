@@ -467,6 +467,16 @@ body.visitor .mode-pill{pointer-events:none}
 .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
 .lightbox img,.lightbox video{max-width:100%;max-height:88dvh;border-radius:10px;object-fit:contain;background:#000}
 .lightbox button{position:absolute;top:16px;right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:22px;z-index:2}
+
+/* Supabase account gate */
+#authGate{position:fixed;inset:0;z-index:100;background:#f2f2f3;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+#authCard{width:min(440px,100%);background:white;border-radius:18px;padding:22px;box-shadow:0 10px 40px #0001}
+#authCard h2{margin:0 0 6px;font-size:22px}#authCard p{color:#777;font-size:14px;margin:0 0 16px}
+#authCard input{display:block;width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:8px 0}
+#authCard button{width:100%;padding:12px;border-radius:10px;background:#111;color:white;margin-top:8px}
+#authCard button.secondary{background:#eee;color:#111}#authMsg{font-size:13px;white-space:pre-wrap;margin-top:12px;color:#555}
+#accountBar{position:fixed;z-index:40;bottom:10px;left:50%;transform:translateX(-50%);width:min(460px,calc(100% - 20px));display:flex;gap:8px;justify-content:flex-end;pointer-events:none}
+#accountBar button,#accountBar a{pointer-events:auto;background:#111;color:white;padding:8px 12px;border-radius:20px;font-size:12px;text-decoration:none}
 </style>
 </head>
 <body>
@@ -474,6 +484,8 @@ body.visitor .mode-pill{pointer-events:none}
   <div id="bgveil"></div>
   <div class="view-wrap" id="app"></div>
 </div>
+<div id="authGate"><div id="authCard"><h2>Personal Archive</h2><p>아카이브를 만들거나 로그인해 내 기록을 이어서 관리하세요.</p><input id="authEmail" type="email" placeholder="이메일" autocomplete="email"><input id="authPassword" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password"><input id="authName" type="text" placeholder="표시 이름 (회원가입 시 선택)" autocomplete="nickname"><button id="authLogin">로그인</button><button id="authSignup" class="secondary">회원가입</button><button id="authGuest" class="secondary">공개 아카이브 둘러보기</button><div id="authMsg"></div></div></div>
+<div id="accountBar" hidden><button id="accountInfo">계정</button><button id="shareArchive">링크 복사</button><button id="toggleArchivePublic">공개됨</button><button id="authLogout">로그아웃</button></div>
 <input type="file" id="bgFile" accept="image/*" hidden>
 <input type="file" id="importFile" accept="application/json" hidden>
 
@@ -2315,6 +2327,63 @@ if(window.claude){
   setTimeout(() => document.body.classList.remove("boot"), 3000);
   initCloud().finally(() => document.body.classList.remove("boot"));
 } else initCloud();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// Supabase connection for multi-user archive MVP. Publishable key is intentionally client-side.
+const SUPABASE_URL = 'https://gksoojxzxypyvsgsmfts.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Z2A-offy9zVugPOZVwo5Fw_GicPRH0f';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let currentUser=null, currentArchive=null, authBusy=false;
+const gate=document.getElementById('authGate'), msg=document.getElementById('authMsg');
+const authEmail=document.getElementById('authEmail'), authPassword=document.getElementById('authPassword'), authName=document.getElementById('authName');
+function authMessage(t){msg.textContent=t||'';}
+function randomSlug(){return 'archive-'+Math.random().toString(36).slice(2,9);}
+function publicState(){
+ // 공개 폴더와 메모를 먼저 계산해 객체 순서와 무관하게 미디어를 안전하게 필터링
+ const pubItems={};
+ const pubFolders=new Set(Object.entries(items).filter(([id,v])=>v&&v.kind==='f'&&v.public!==false).map(([id])=>id));
+ const pubMemos=new Set(Object.entries(items).filter(([id,v])=>v&&v.kind==='m'&&v.public!==false&&pubFolders.has(v.f)).map(([id])=>id));
+ for(const [id,v] of Object.entries(items)){
+  if(!v)continue;
+  if(v.kind==='f'&&pubFolders.has(id))pubItems[id]=v;
+  else if(v.kind==='m'&&pubMemos.has(id))pubItems[id]=v;
+  else if((v.kind==='p'||v.kind==='yt')&&pubMemos.has(v.m))pubItems[id]=v;
+ }
+ return {title:state.title||'Collection',subtitle:state.subtitle||'',bg:state.bg||'',items:pubItems};
+}
+async function loadOrCreateArchive(user){
+ let {data:arc,error}=await sb.from('archives').select('*').eq('user_id',user.id).maybeSingle();
+ if(error)throw error;
+ if(!arc){const slug=randomSlug();const ins=await sb.from('archives').insert({user_id:user.id,slug,title:state.title||'Collection',description:state.subtitle||'',is_public:true}).select().single();if(ins.error)throw ins.error;arc=ins.data;}
+ currentArchive=arc;
+ const {data:rows,error:e}=await sb.from('entries').select('id,type,content').eq('archive_id',arc.id);if(e)throw e;
+ const privateRow=(rows||[]).find(x=>x.type==='private_state');
+ if(privateRow&&privateRow.content&&privateRow.content.state&&!hasUserMutated){state=privateRow.content.state;items=state.items||{};applyBg();view={n:'home'};render();}
+ // 첫 로그인/새 계정도 즉시 개인 상태 및 공개 상태 레코드를 생성
+ if(!privateRow)await syncArchive();
+}
+async function syncArchive(){if(!currentUser||!currentArchive)return;
+ const privateState={title:state.title||'Collection',subtitle:state.subtitle||'',bg:state.bg||'',items};
+ const pub=publicState();
+ const privateId='10000000-0000-4000-8000-000000000001', publicId='10000000-0000-4000-8000-000000000002';
+ const payload=[{id:privateId,archive_id:currentArchive.id,type:'private_state',title:'Archive state',content:{state:privateState}},{id:publicId,archive_id:currentArchive.id,type:'public_state',title:'Public archive',content:{state:pub}}];
+ const {error}=await sb.from('entries').upsert(payload,{onConflict:'id'});if(error)throw error;
+ await sb.from('archives').update({title:state.title||'Collection',description:state.subtitle||'',updated_at:new Date().toISOString()}).eq('id',currentArchive.id);
+}
+const oldPersist=persist;
+persist=function(){oldPersist();if(currentUser&&!visitor){clearTimeout(window.__sbSyncTimer);window.__sbSyncTimer=setTimeout(()=>syncArchive().catch(e=>authMessage('저장 오류: '+e.message)),900);}};
+function showApp(){gate.style.display='none';document.getElementById('accountBar').hidden=!currentUser;document.getElementById('shell').style.display='';const b=document.getElementById('toggleArchivePublic');if(b&&currentArchive)b.textContent=currentArchive.is_public?'공개됨':'비공개';}
+function showGate(){gate.style.display='flex';document.getElementById('accountBar').hidden=true;}
+document.getElementById('authLogin').onclick=async()=>{try{authMessage('로그인 중…');const {data,error}=await sb.auth.signInWithPassword({email:authEmail.value.trim(),password:authPassword.value});if(error)throw error;currentUser=data.user;await loadOrCreateArchive(currentUser);showApp();authMessage('');}catch(e){authMessage(e.message);}};
+document.getElementById('authSignup').onclick=async()=>{try{authMessage('가입 중…');const {data,error}=await sb.auth.signUp({email:authEmail.value.trim(),password:authPassword.value,options:{data:{display_name:authName.value.trim()}}});if(error)throw error;if(data.session){currentUser=data.user;await loadOrCreateArchive(currentUser);showApp();authMessage('');}else authMessage('가입 요청 완료. 이메일 인증 후 로그인해 주세요.');}catch(e){authMessage(e.message);}};
+document.getElementById('authLogout').onclick=async()=>{await syncArchive().catch(()=>{});await sb.auth.signOut();currentUser=null;currentArchive=null;showGate();};
+document.getElementById('authGuest').onclick=async()=>{const slug=new URLSearchParams(location.search).get('archive');if(!slug){authMessage('공개 아카이브 링크를 열어야 둘러볼 수 있습니다.');return;}try{authMessage('공개 아카이브 불러오는 중…');const {data:a,error:ae}=await sb.from('archives').select('*').eq('slug',slug).eq('is_public',true).maybeSingle();if(ae)throw ae;if(!a){authMessage('아카이브가 없거나 비공개 상태입니다.');return;}const {data:r,error:re}=await sb.from('entries').select('content').eq('archive_id',a.id).eq('type','public_state').maybeSingle();if(re)throw re;if(!r?.content?.state){authMessage('공개된 내용이 아직 없습니다.');return;}currentArchive=a;visitor=true;mode='exhibit';state=r.content.state;items=state.items||{};document.body.classList.add('visitor');applyBg();view={n:'home'};render();showApp();}catch(e){authMessage('불러오기 실패: '+e.message);}};
+document.getElementById('shareArchive').onclick=()=>{if(!currentArchive)return;const link=location.origin+location.pathname+'?archive='+encodeURIComponent(currentArchive.slug);navigator.clipboard.writeText(link).then(()=>authMessage('공유 링크를 복사했어요.')).catch(()=>prompt('공유 링크',link));};
+document.getElementById('toggleArchivePublic').onclick=async()=>{if(!currentArchive||!currentUser)return;const next=!currentArchive.is_public;try{authMessage(next?'공개로 변경 중…':'비공개로 변경 중…');const {error}=await sb.from('archives').update({is_public:next}).eq('id',currentArchive.id).eq('user_id',currentUser.id);if(error)throw error;currentArchive.is_public=next;await syncArchive();const b=document.getElementById('toggleArchivePublic');if(b)b.textContent=next?'공개됨':'비공개';authMessage(next?'아카이브가 공개 상태입니다.':'아카이브가 비공개로 변경되었습니다.');}catch(e){authMessage('설정 변경 실패: '+e.message);}};
+document.getElementById('accountInfo').onclick=()=>authMessage(currentUser?.email||'로그인 상태');
+(async()=>{try{const {data}=await sb.auth.getSession();if(data.session){currentUser=data.session.user;await loadOrCreateArchive(currentUser);showApp();}else{const slug=new URLSearchParams(location.search).get('archive');if(slug){const {data:a,error:ae}=await sb.from('archives').select('*').eq('slug',slug).eq('is_public',true).maybeSingle();if(ae)throw ae;if(a){currentArchive=a;const {data:r,error:re}=await sb.from('entries').select('content').eq('archive_id',a.id).eq('type','public_state').maybeSingle();if(re)throw re;if(r?.content?.state){visitor=true;mode='exhibit';state=r.content.state;items=state.items||{};applyBg();view={n:'home'};render();showApp();return;}}}showGate();}}catch(e){showGate();authMessage('연결 오류: '+e.message);}})();
 </script>
 </body>
 </html>
