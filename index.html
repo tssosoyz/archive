@@ -468,24 +468,101 @@ body.visitor .mode-pill{pointer-events:none}
 .lightbox img,.lightbox video{max-width:100%;max-height:88dvh;border-radius:10px;object-fit:contain;background:#000}
 .lightbox button{position:absolute;top:16px;right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:22px;z-index:2}
 
-/* Supabase account gate */
+/* Account strip + auth gate (하단 툴바와 겹치지 않도록 상단 일반 흐름에 배치) */
+[hidden]{display:none!important}
+body.authboot #shell{visibility:hidden}
+#bootLoading{display:none;position:fixed;inset:0;z-index:1;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
+body.authboot #bootLoading{display:flex}
+#accountStrip{position:relative;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.92);border-bottom:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#acctLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-btn{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;flex-shrink:0}
+.acct-btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+#acctMenu{position:absolute;right:12px;top:calc(100% + 6px);min-width:210px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;z-index:30}
+#acctMenu .acct-id{padding:8px 12px 6px;font-size:12px;color:var(--muted);font-weight:600}
+#acctMenu button{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:9px;font-size:13.5px;color:var(--ink)}
+#acctMenu button:active{background:var(--surface)}
+#acctMenu button.danger{color:var(--danger)}
 #authGate{position:fixed;inset:0;z-index:100;background:#f2f2f3;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
-#authCard{width:min(440px,100%);background:white;border-radius:18px;padding:22px;box-shadow:0 10px 40px #0001}
-#authCard h2{margin:0 0 6px;font-size:22px}#authCard p{color:#777;font-size:14px;margin:0 0 16px}
+#authGate.over{background:rgba(17,17,17,.45)}
+#authCard{position:relative;width:min(440px,100%);background:#fff;border-radius:18px;padding:22px;box-shadow:0 10px 40px #0001}
+#authCard h2{margin:0 0 6px;font-size:22px}
+#authCard p{color:#777;font-size:14px;margin:0 0 14px}
 #authCard input{display:block;width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin:8px 0}
-#authCard button{width:100%;padding:12px;border-radius:10px;background:#111;color:white;margin-top:8px}
-#authCard button.secondary{background:#eee;color:#111}#authMsg{font-size:13px;white-space:pre-wrap;margin-top:12px;color:#555}
-#accountBar{position:fixed;z-index:40;bottom:10px;left:50%;transform:translateX(-50%);width:min(460px,calc(100% - 20px));display:flex;gap:8px;justify-content:flex-end;pointer-events:none}
-#accountBar button,#accountBar a{pointer-events:auto;background:#111;color:white;padding:8px 12px;border-radius:20px;font-size:12px;text-decoration:none}
+#authCard input:focus{border-color:var(--ink)}
+#authCard button{width:100%;padding:12px;border-radius:10px;background:#111;color:#fff;margin-top:8px}
+#authCard button.secondary{background:#eee;color:#111}
+#authCard button.link{background:none;color:var(--muted);font-size:13px;padding:8px}
+#authCard button:disabled{opacity:.5;cursor:default}
+#authCard .gate-x{position:absolute;top:10px;right:10px;width:34px;height:34px;padding:0;margin:0;border-radius:50%;background:#eee;color:#111;font-size:20px;line-height:1}
+#authCard .idrow{display:flex;gap:8px;align-items:center}
+#authCard .idrow input{flex:1;min-width:0}
+#authCard .idrow button{width:auto;flex-shrink:0;margin:0;padding:12px 14px;font-size:13px}
+#authCard .gate-sep{height:1px;background:#eee;margin:14px 0 6px}
+#idHint{font-size:12px;min-height:16px;margin:0 0 2px;color:#777}
+#idHint.ok{color:#1a8f4a}#idHint.err{color:var(--danger)}
+#authMsg{font-size:13px;white-space:pre-wrap;margin-top:10px;color:#555}
+#authMsg.err{color:var(--danger)}
 </style>
 </head>
-<body>
+<body class="authboot">
+<div id="bootLoading">불러오는 중…</div>
 <div class="shell" id="shell">
+  <div id="accountStrip" hidden>
+    <span id="acctLabel"></span>
+    <div class="acct-actions">
+      <button type="button" class="acct-btn dark" id="acctLoginBtn" hidden>로그인 / 가입</button>
+      <button type="button" class="acct-btn" id="acctMenuBtn" hidden aria-haspopup="true">계정 ▾</button>
+    </div>
+    <div id="acctMenu" hidden>
+      <div class="acct-id" id="acctMenuId"></div>
+      <button type="button" id="acctMine">내 아카이브로 이동</button>
+      <button type="button" id="acctCopy">공유 링크 복사</button>
+      <button type="button" id="acctTogglePublic">공개 중 · 비공개로 전환</button>
+      <button type="button" id="acctLogout" class="danger">로그아웃</button>
+    </div>
+  </div>
   <div id="bgveil"></div>
   <div class="view-wrap" id="app"></div>
 </div>
-<div id="authGate"><div id="authCard"><h2>Personal Archive</h2><p>아카이브를 만들거나 로그인해 내 기록을 이어서 관리하세요.</p><input id="authEmail" type="email" placeholder="이메일" autocomplete="email"><input id="authPassword" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password"><input id="authName" type="text" placeholder="표시 이름 (회원가입 시 선택)" autocomplete="nickname"><button id="authLogin">로그인</button><button id="authSignup" class="secondary">회원가입</button><button id="authGuest" class="secondary">공개 아카이브 둘러보기</button><div id="authMsg"></div></div></div>
-<div id="accountBar" hidden><button id="accountInfo">계정</button><button id="shareArchive">링크 복사</button><button id="toggleArchivePublic">공개됨</button><button id="authLogout">로그아웃</button></div>
+<div id="authGate" hidden>
+  <div id="authCard" role="dialog" aria-modal="true" aria-label="Personal Archive 계정">
+    <button type="button" class="gate-x" id="gateClose" aria-label="닫기" hidden>×</button>
+    <h2>Personal Archive</h2>
+
+    <section id="gvLanding">
+      <p id="landingText">공유받은 아카이브 링크가 있다면 붙여넣어 로그인 없이 열람할 수 있어요.</p>
+      <input id="openSlug" type="text" placeholder="아카이브 링크 또는 주소 코드" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="button" id="openSlugBtn" class="secondary">공개 아카이브 열기</button>
+      <div class="gate-sep"></div>
+      <button type="button" id="landingLogin">로그인</button>
+      <button type="button" id="landingSignup" class="secondary">회원가입</button>
+      <button type="button" id="landingMine" hidden>내 아카이브로 이동</button>
+    </section>
+
+    <form id="gvLogin" hidden novalidate>
+      <p>ID와 비밀번호로 로그인하세요.</p>
+      <input id="loginId" type="text" placeholder="ID" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20">
+      <input id="loginPw" type="password" placeholder="비밀번호" autocomplete="current-password" maxlength="72">
+      <button type="submit" id="loginSubmit">로그인</button>
+      <button type="button" class="link" id="toSignup">계정이 없나요? 회원가입</button>
+    </form>
+
+    <form id="gvSignup" hidden novalidate>
+      <p>이메일 없이 ID와 비밀번호만으로 가입합니다.</p>
+      <div class="idrow">
+        <input id="signupId" type="text" placeholder="ID (영문 소문자·숫자·_ 3~20자)" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20">
+        <button type="button" id="idCheckBtn" class="secondary">중복 확인</button>
+      </div>
+      <div id="idHint"></div>
+      <input id="signupPw" type="password" placeholder="비밀번호 (8자 이상)" autocomplete="new-password" maxlength="72">
+      <input id="signupPw2" type="password" placeholder="비밀번호 확인" autocomplete="new-password" maxlength="72">
+      <button type="submit" id="signupSubmit">가입하고 시작하기</button>
+      <button type="button" class="link" id="toLogin">이미 계정이 있나요? 로그인</button>
+    </form>
+
+    <div id="authMsg" role="status"></div>
+  </div>
+</div>
 <input type="file" id="bgFile" accept="image/*" hidden>
 <input type="file" id="importFile" accept="application/json" hidden>
 
@@ -799,8 +876,10 @@ function flushEditor(){
 /* 백그라운드에서 IndexedDB 상태를 확인하여 복원 */
 async function syncFromBackgroundDB(){
   try{
+    if(visitor) return;
     const dbState = await idbGetRecord("state", "root");
     const hasLocal = !!safeStorage.get(STORAGE_KEY);
+    if(visitor) return;
     if(!hasUserMutated && !hasLocal && dbState && dbState.items){
       state = dbState;
       items = state.items;
@@ -2331,59 +2410,448 @@ if(window.claude){
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-// Supabase connection for multi-user archive MVP. Publishable key is intentionally client-side.
+/* =====================================================================
+   Supabase 연동: ID+비밀번호 로그인 / 공개 아카이브 열람 / 소유자 전용 편집
+   - Publishable(anon) 키만 사용합니다. Service Role Key는 절대 넣지 마세요.
+   - 비밀번호는 Supabase Auth가 해시로 저장하며 이 코드는 어디에도 저장하지 않습니다.
+   - 실제 권한 검사는 서버(SQL의 RPC 함수/RLS)에서 합니다. 화면 숨김은 보조 수단입니다.
+   ===================================================================== */
 const SUPABASE_URL = 'https://gksoojxzxypyvsgsmfts.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Z2A-offy9zVugPOZVwo5Fw_GicPRH0f';
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-let currentUser=null, currentArchive=null, authBusy=false;
-const gate=document.getElementById('authGate'), msg=document.getElementById('authMsg');
-const authEmail=document.getElementById('authEmail'), authPassword=document.getElementById('authPassword'), authName=document.getElementById('authName');
-function authMessage(t){msg.textContent=t||'';}
-function randomSlug(){return 'archive-'+Math.random().toString(36).slice(2,9);}
-function publicState(){
- // 공개 폴더와 메모를 먼저 계산해 객체 순서와 무관하게 미디어를 안전하게 필터링
- const pubItems={};
- const pubFolders=new Set(Object.entries(items).filter(([id,v])=>v&&v.kind==='f'&&v.public!==false).map(([id])=>id));
- const pubMemos=new Set(Object.entries(items).filter(([id,v])=>v&&v.kind==='m'&&v.public!==false&&pubFolders.has(v.f)).map(([id])=>id));
- for(const [id,v] of Object.entries(items)){
-  if(!v)continue;
-  if(v.kind==='f'&&pubFolders.has(id))pubItems[id]=v;
-  else if(v.kind==='m'&&pubMemos.has(id))pubItems[id]=v;
-  else if((v.kind==='p'||v.kind==='yt')&&pubMemos.has(v.m))pubItems[id]=v;
- }
- return {title:state.title||'Collection',subtitle:state.subtitle||'',bg:state.bg||'',items:pubItems};
+/* ID를 Supabase Auth용 내부 주소(ID@도메인)로 바꿀 때 쓰는 도메인. 이메일은 실제로 발송되지 않습니다.
+   가입 시 "이메일이 유효하지 않다"는 오류가 나면 MX 레코드가 있는 도메인(본인 소유 권장)으로 바꾸세요. */
+const ID_EMAIL_DOMAIN = 'example.com';
+/* (선택) 주소만으로 접속했을 때 로그인 없이 보여줄 대표 아카이브의 주소 코드. 비워 두면 안내 화면이 나옵니다. */
+const DEFAULT_ARCHIVE_SLUG = '';
+
+const LAST_UID_KEY = 'personal_archive_last_uid';
+const MY_SLUG_KEY = 'personal_archive_my_slug';
+const MY_NAME_KEY = 'personal_archive_my_name';
+const ID_RE = /^[a-z0-9_]{3,20}$/;
+const SLUG_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const PW_MIN = 8, PW_MAX_BYTES = 72;
+
+const sb = (window.supabase && window.supabase.createClient)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+  : null;
+
+let currentUser = null, myArchive = null, myUsername = '', viewingSlug = '', authBusy = false, gateClosable = false;
+const byId = id => document.getElementById(id);
+const idToEmail = id => id + '@' + ID_EMAIL_DOMAIN;
+const archiveLink = slug => location.origin + location.pathname + '?archive=' + encodeURIComponent(slug);
+
+/* ---------- 공개 데이터 정제 (다른 사람이 올린 내용은 신뢰하지 않음) ----------
+   화이트리스트에 맞는 필드만 남겨 HTML/속성 삽입(XSS)을 막고, 게시할 때도 같은 함수를 써서 rawImg 같은 불필요한 원본을 제거합니다. */
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const SAFE_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const SAFE_RATIO = /^\d{1,2}(?:\.\d{1,3})?\/\d{1,2}(?:\.\d{1,3})?$/;
+const DATA_IMG = /^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,[A-Za-z0-9+\/=]+$/;
+const YT_IMG = /^https:\/\/(?:img\.youtube\.com|i\.ytimg\.com)\/vi\/[A-Za-z0-9_-]{11}\/[A-Za-z0-9_.-]+$/;
+const HTTPS_URL = /^https:\/\/[^\s"'<>()\\`]{1,2000}$/;
+const safeImg = u => (typeof u === 'string' && (DATA_IMG.test(u) || YT_IMG.test(u))) ? u : '';
+const safeLink = u => (typeof u === 'string' && HTTPS_URL.test(u)) ? u : '';
+const clip = (s, n) => typeof s === 'string' ? s.slice(0, n) : '';
+const idOrEmpty = s => (typeof s === 'string' && SAFE_ID.test(s)) ? s : '';
+function cleanPrims(src, out) {
+  if (src && typeof src === 'object') for (const [k, v] of Object.entries(src)) {
+    if (!/^[A-Za-z0-9_]{1,12}$/.test(k)) continue;
+    if (typeof v === 'boolean' || (typeof v === 'number' && isFinite(v))) out[k] = v;
+  }
+  return out;
 }
-async function loadOrCreateArchive(user){
- let {data:arc,error}=await sb.from('archives').select('*').eq('user_id',user.id).maybeSingle();
- if(error)throw error;
- if(!arc){const slug=randomSlug();const ins=await sb.from('archives').insert({user_id:user.id,slug,title:state.title||'Collection',description:state.subtitle||'',is_public:true}).select().single();if(ins.error)throw ins.error;arc=ins.data;}
- currentArchive=arc;
- const {data:rows,error:e}=await sb.from('entries').select('id,type,content').eq('archive_id',arc.id);if(e)throw e;
- const privateRow=(rows||[]).find(x=>x.type==='private_state');
- if(privateRow&&privateRow.content&&privateRow.content.state&&!hasUserMutated){state=privateRow.content.state;items=state.items||{};applyBg();view={n:'home'};render();}
- // 첫 로그인/새 계정도 즉시 개인 상태 및 공개 상태 레코드를 생성
- if(!privateRow)await syncArchive();
+function cleanItem(v) {
+  if (!v || typeof v !== 'object') return null;
+  const o = cleanPrims(v, {});
+  if (v.kind === 'f') {
+    o.kind = 'f'; o.n = clip(v.n, 200); o.desc = clip(v.desc, 1000);
+    o.img = safeImg(v.img); o.rawImg = '';
+    o.ratio = SAFE_RATIO.test(v.ratio) ? v.ratio : '1/1';
+    if (v.crop && typeof v.crop === 'object') o.crop = cleanPrims(v.crop, {});
+    return o;
+  }
+  if (v.kind === 'm') {
+    o.kind = 'm'; o.f = idOrEmpty(v.f);
+    o.type = v.type === 'cal' ? 'cal' : 'note';
+    o.title = clip(v.title, 500); o.text = clip(v.text, 300000);
+    if (Array.isArray(v.blocks)) o.blocks = v.blocks.slice(0, 3000).map(b => ({ t: (b && b.t === 'c') ? 'c' : 't', x: clip(b && b.x, 100000), d: !!(b && b.d) }));
+    if (v.days && typeof v.days === 'object') {
+      o.days = {};
+      for (const [k, t] of Object.entries(v.days)) if (SAFE_DAY.test(k)) o.days[k] = clip(t, 20000);
+    }
+    if (v.dt && typeof v.dt === 'object') {
+      o.dt = {};
+      for (const [k, t] of Object.entries(v.dt)) if (SAFE_DAY.test(k) && SAFE_ID.test(t)) o.dt[k] = t;
+    }
+    o.thumb = v.thumb === 'none' ? 'none' : idOrEmpty(v.thumb);
+    return o;
+  }
+  if (v.kind === 'p' || v.kind === 'yt') {
+    o.kind = v.kind; o.m = idOrEmpty(v.m);
+    o.d = SAFE_DAY.test(v.d) ? v.d : '';
+    o.img = safeImg(v.img);
+    if (v.kind === 'yt') {
+      o.label = clip(v.label, 100);
+      const vid = (typeof parseYouTubeId === 'function') ? parseYouTubeId(v.url) : null;
+      o.url = safeLink(v.url) || (vid ? 'https://www.youtube.com/watch?v=' + vid : '');
+    }
+    return o;
+  }
+  return null;
 }
-async function syncArchive(){if(!currentUser||!currentArchive)return;
- const privateState={title:state.title||'Collection',subtitle:state.subtitle||'',bg:state.bg||'',items};
- const pub=publicState();
- const privateId='10000000-0000-4000-8000-000000000001', publicId='10000000-0000-4000-8000-000000000002';
- const payload=[{id:privateId,archive_id:currentArchive.id,type:'private_state',title:'Archive state',content:{state:privateState}},{id:publicId,archive_id:currentArchive.id,type:'public_state',title:'Public archive',content:{state:pub}}];
- const {error}=await sb.from('entries').upsert(payload,{onConflict:'id'});if(error)throw error;
- await sb.from('archives').update({title:state.title||'Collection',description:state.subtitle||'',updated_at:new Date().toISOString()}).eq('id',currentArchive.id);
+function cleanState(st) {
+  const out = { title: clip(st && st.title, 200), subtitle: clip(st && st.subtitle, 500), bg: safeImg(st && st.bg), items: {} };
+  const src = (st && st.items && typeof st.items === 'object') ? st.items : {};
+  for (const [id, v] of Object.entries(src)) {
+    if (!SAFE_ID.test(id)) continue;
+    const c = cleanItem(v);
+    if (c) out.items[id] = c;
+  }
+  return out;
 }
-const oldPersist=persist;
-persist=function(){oldPersist();if(currentUser&&!visitor){clearTimeout(window.__sbSyncTimer);window.__sbSyncTimer=setTimeout(()=>syncArchive().catch(e=>authMessage('저장 오류: '+e.message)),900);}};
-function showApp(){gate.style.display='none';document.getElementById('accountBar').hidden=!currentUser;document.getElementById('shell').style.display='';const b=document.getElementById('toggleArchivePublic');if(b&&currentArchive)b.textContent=currentArchive.is_public?'공개됨':'비공개';}
-function showGate(){gate.style.display='flex';document.getElementById('accountBar').hidden=true;}
-document.getElementById('authLogin').onclick=async()=>{try{authMessage('로그인 중…');const {data,error}=await sb.auth.signInWithPassword({email:authEmail.value.trim(),password:authPassword.value});if(error)throw error;currentUser=data.user;await loadOrCreateArchive(currentUser);showApp();authMessage('');}catch(e){authMessage(e.message);}};
-document.getElementById('authSignup').onclick=async()=>{try{authMessage('가입 중…');const {data,error}=await sb.auth.signUp({email:authEmail.value.trim(),password:authPassword.value,options:{data:{display_name:authName.value.trim()}}});if(error)throw error;if(data.session){currentUser=data.user;await loadOrCreateArchive(currentUser);showApp();authMessage('');}else authMessage('가입 요청 완료. 이메일 인증 후 로그인해 주세요.');}catch(e){authMessage(e.message);}};
-document.getElementById('authLogout').onclick=async()=>{await syncArchive().catch(()=>{});await sb.auth.signOut();currentUser=null;currentArchive=null;showGate();};
-document.getElementById('authGuest').onclick=async()=>{const slug=new URLSearchParams(location.search).get('archive');if(!slug){authMessage('공개 아카이브 링크를 열어야 둘러볼 수 있습니다.');return;}try{authMessage('공개 아카이브 불러오는 중…');const {data:a,error:ae}=await sb.from('archives').select('*').eq('slug',slug).eq('is_public',true).maybeSingle();if(ae)throw ae;if(!a){authMessage('아카이브가 없거나 비공개 상태입니다.');return;}const {data:r,error:re}=await sb.from('entries').select('content').eq('archive_id',a.id).eq('type','public_state').maybeSingle();if(re)throw re;if(!r?.content?.state){authMessage('공개된 내용이 아직 없습니다.');return;}currentArchive=a;visitor=true;mode='exhibit';state=r.content.state;items=state.items||{};document.body.classList.add('visitor');applyBg();view={n:'home'};render();showApp();}catch(e){authMessage('불러오기 실패: '+e.message);}};
-document.getElementById('shareArchive').onclick=()=>{if(!currentArchive)return;const link=location.origin+location.pathname+'?archive='+encodeURIComponent(currentArchive.slug);navigator.clipboard.writeText(link).then(()=>authMessage('공유 링크를 복사했어요.')).catch(()=>prompt('공유 링크',link));};
-document.getElementById('toggleArchivePublic').onclick=async()=>{if(!currentArchive||!currentUser)return;const next=!currentArchive.is_public;try{authMessage(next?'공개로 변경 중…':'비공개로 변경 중…');const {error}=await sb.from('archives').update({is_public:next}).eq('id',currentArchive.id).eq('user_id',currentUser.id);if(error)throw error;currentArchive.is_public=next;await syncArchive();const b=document.getElementById('toggleArchivePublic');if(b)b.textContent=next?'공개됨':'비공개';authMessage(next?'아카이브가 공개 상태입니다.':'아카이브가 비공개로 변경되었습니다.');}catch(e){authMessage('설정 변경 실패: '+e.message);}};
-document.getElementById('accountInfo').onclick=()=>authMessage(currentUser?.email||'로그인 상태');
-(async()=>{try{const {data}=await sb.auth.getSession();if(data.session){currentUser=data.session.user;await loadOrCreateArchive(currentUser);showApp();}else{const slug=new URLSearchParams(location.search).get('archive');if(slug){const {data:a,error:ae}=await sb.from('archives').select('*').eq('slug',slug).eq('is_public',true).maybeSingle();if(ae)throw ae;if(a){currentArchive=a;const {data:r,error:re}=await sb.from('entries').select('content').eq('archive_id',a.id).eq('type','public_state').maybeSingle();if(re)throw re;if(r?.content?.state){visitor=true;mode='exhibit';state=r.content.state;items=state.items||{};applyBg();view={n:'home'};render();showApp();return;}}}showGate();}}catch(e){showGate();authMessage('연결 오류: '+e.message);}})();
+
+/* 방문자에게 공개할 상태: 공개 카테고리와 그 안의 공개 메모/사진/유튜브만 */
+function publicState() {
+  const pubFolders = new Set(Object.entries(items).filter(([id, v]) => v && v.kind === 'f' && v.public !== false).map(([id]) => id));
+  const pubMemos = new Set(Object.entries(items).filter(([id, v]) => v && v.kind === 'm' && v.public !== false && pubFolders.has(v.f)).map(([id]) => id));
+  const pubItems = {};
+  for (const [id, v] of Object.entries(items)) {
+    if (!v) continue;
+    if (v.kind === 'f' && pubFolders.has(id)) pubItems[id] = v;
+    else if (v.kind === 'm' && pubMemos.has(id)) pubItems[id] = v;
+    else if ((v.kind === 'p' || v.kind === 'yt') && pubMemos.has(v.m)) pubItems[id] = v;
+  }
+  return cleanState({ title: state.title, subtitle: state.subtitle, bg: state.bg, items: pubItems });
+}
+
+/* ---------- 서버 호출 ---------- */
+async function fetchMine(includeState) {
+  const { data, error } = await sb.rpc('get_my_archive', { p_title: state.title || 'Collection', p_description: state.subtitle || '', p_include_state: !!includeState });
+  if (error) throw error;
+  return data;
+}
+let syncPromise = Promise.resolve(), lastSyncToast = 0;
+function syncArchive() { syncPromise = syncPromise.catch(() => {}).then(doSync); return syncPromise; }
+async function doSync() {
+  if (!sb || !currentUser || visitor || !myArchive) return;
+  state.items = items;
+  const priv = Object.assign({}, state, { items });
+  const { error } = await sb.rpc('save_my_archive', { p_private: priv, p_public: publicState(), p_title: state.title || 'Collection', p_description: state.subtitle || '' });
+  if (error) throw error;
+}
+/* 기존 persist(로컬 저장)에 서버 저장을 덧붙임 — 방문자 모드에서는 절대 저장하지 않음 */
+const oldPersist = persist;
+persist = function () {
+  oldPersist();
+  if (currentUser && !visitor && myArchive) {
+    clearTimeout(window.__sbSyncTimer);
+    window.__sbSyncTimer = setTimeout(() => {
+      window.__sbSyncTimer = null;
+      syncArchive().catch(e => { if (Date.now() - lastSyncToast > 8000) { lastSyncToast = Date.now(); toast('서버 저장 실패: ' + (e.message || e)); } });
+    }, 900);
+  }
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && window.__sbSyncTimer && currentUser && !visitor) {
+    clearTimeout(window.__sbSyncTimer); window.__sbSyncTimer = null;
+    try { flushEditor(); } catch (e) {}
+    syncArchive().catch(() => {});
+  }
+});
+
+/* ---------- 방문자(읽기 전용) 방어: 편집 동작이 어떤 경로로든 실행되지 않도록 차단 ---------- */
+const MUTATING = '[data-newf],[data-editf],[data-delcat],[data-togglecatpub],[data-catmenu],[data-newm],[data-delm],[data-delp],[data-delf],[data-addyt],[data-ytok],[data-ytdel],[data-bgbtn],[data-import],[data-reset],[data-chk],[data-ck],[data-opt],[data-pa],[data-thumb],[data-dthumb],[data-tg],[data-tgpub],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-noimg]';
+document.addEventListener('click', e => {
+  if (visitor && e.target.closest && e.target.closest(MUTATING) && !e.target.closest('#authGate')) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+['input', 'change'].forEach(t => document.addEventListener(t, e => {
+  if (visitor && !(e.target.closest && e.target.closest('#authGate'))) e.stopImmediatePropagation();
+}, true));
+
+/* ---------- 화면 전환 ---------- */
+function authMessage(t, kind) { const el = byId('authMsg'); el.textContent = t || ''; el.className = kind || ''; }
+function openGate(view, opts) {
+  opts = opts || {};
+  gateClosable = !!opts.closable;
+  const g = byId('authGate'); g.hidden = false; g.classList.toggle('over', gateClosable);
+  byId('gateClose').hidden = !gateClosable;
+  byId('gvLanding').hidden = view !== 'landing';
+  byId('gvLogin').hidden = view !== 'login';
+  byId('gvSignup').hidden = view !== 'signup';
+  if (view === 'landing') {
+    byId('landingText').textContent = opts.text || '공유받은 아카이브 링크가 있다면 붙여넣어 로그인 없이 열람할 수 있어요.';
+    byId('landingLogin').hidden = !!currentUser;
+    byId('landingSignup').hidden = !!currentUser;
+    byId('landingMine').hidden = !currentUser;
+  }
+  authMessage(opts.message || '', opts.error ? 'err' : '');
+  const first = { landing: 'openSlug', login: 'loginId', signup: 'signupId' }[view];
+  setTimeout(() => { try { byId(first).focus(); } catch (e) {} }, 30);
+}
+function closeGate() { byId('authGate').hidden = true; }
+function showLanding(opts) { currentUserSafeUI(); openGate('landing', Object.assign({ closable: false }, opts || {})); }
+function currentUserSafeUI() { byId('accountStrip').hidden = true; }
+
+function updateAccountUI() {
+  byId('accountStrip').hidden = false;
+  const owner = !!currentUser && !visitor;
+  byId('acctLoginBtn').hidden = !!currentUser;
+  byId('acctMenuBtn').hidden = !currentUser;
+  byId('acctMenu').hidden = true;
+  byId('acctLabel').textContent = owner ? '@' + myUsername + ' · 내 아카이브' : (currentUser ? '다른 사용자의 아카이브 · 보기 전용' : '공개 아카이브 · 보기 전용');
+  byId('acctMenuId').textContent = currentUser ? '@' + myUsername : '';
+  byId('acctMine').hidden = owner;
+  byId('acctCopy').hidden = !(owner || viewingSlug);
+  byId('acctTogglePublic').hidden = !owner;
+  if (owner && myArchive) byId('acctTogglePublic').textContent = myArchive.is_public ? '공개 중 · 비공개로 전환' : '비공개 중 · 공개로 전환';
+}
+function showAppUI() {
+  closeGate();
+  document.body.classList.remove('authboot');
+  updateAccountUI();
+}
+
+/* ---------- 아카이브 열기 ---------- */
+function setMine(data) {
+  myArchive = data.archive; myUsername = data.username || '';
+  safeStorage.set(MY_SLUG_KEY, myArchive.slug); safeStorage.set(MY_NAME_KEY, myUsername);
+}
+async function loadLocalState() {
+  try { const p = JSON.parse(safeStorage.get(STORAGE_KEY) || 'null'); if (p && p.items) return p; } catch (e) {}
+  try { const d = await idbGetRecord('state', 'root'); if (d && d.items) return d; } catch (e) {}
+  return createSeedState();
+}
+async function enterOwner(pre) {
+  const wasVisitor = visitor;
+  const data = pre || await fetchMine(true);
+  setMine(data);
+  visitor = false; mode = 'record'; viewingSlug = '';
+  document.body.classList.remove('visitor');
+  const server = data.state;
+  let isNew = false;
+  if (server && typeof server === 'object' && server.items && typeof server.items === 'object') {
+    state = server;
+  } else {
+    isNew = true; // 새 계정: 이 기기에 있던 기존 로컬 아카이브를 첫 저장으로 올림 (다른 계정의 로컬 데이터는 올리지 않음)
+    const lastUid = safeStorage.get(LAST_UID_KEY);
+    if (lastUid && lastUid !== currentUser.id) state = createSeedState();
+    else if (wasVisitor) state = await loadLocalState();
+  }
+  items = state.items = state.items || {};
+  safeStorage.set(LAST_UID_KEY, currentUser.id);
+  document.title = (state.title || 'Collection') + ' — Personal Archive';
+  applyBg(); view = { n: 'home' }; selDay = null; render();
+  showAppUI();
+  if (isNew) syncArchive().catch(e => toast('첫 저장 실패: ' + (e.message || e)));
+}
+async function openPublic(slug) {
+  const { data, error } = await sb.rpc('get_public_archive', { p_slug: slug });
+  if (error) throw error;
+  if (!data) { showLanding({ message: '아카이브를 찾을 수 없거나 비공개 상태입니다.', error: true }); return; }
+  const st = cleanState(data.state || { title: data.title, subtitle: data.description, items: {} });
+  if (!st.title) st.title = clip(data.title, 200) || 'Collection';
+  visitor = true; mode = 'exhibit'; viewingSlug = slug;
+  document.body.classList.add('visitor');
+  state = st; items = st.items;
+  document.title = st.title + ' — Personal Archive';
+  applyBg(); view = { n: 'home' }; selDay = null; render();
+  showAppUI();
+}
+
+/* ---------- 인증 ---------- */
+function normId(v) { return String(v || '').trim().toLowerCase(); }
+function validateId(id) { return ID_RE.test(id) ? '' : 'ID는 영문 소문자, 숫자, 밑줄(_) 3~20자로 입력해 주세요. (대문자는 소문자로 처리됩니다)'; }
+function validatePw(pw) {
+  if (pw.length < PW_MIN) return '비밀번호는 ' + PW_MIN + '자 이상이어야 합니다.';
+  if (new TextEncoder().encode(pw).length > PW_MAX_BYTES) return '비밀번호가 너무 깁니다. (최대 72바이트)';
+  return '';
+}
+function mapAuthError(e) {
+  const m = String((e && e.message) || e || '');
+  if (/invalid login credentials/i.test(m)) return 'ID 또는 비밀번호가 올바르지 않습니다.';
+  if (/already registered|already exists|duplicate/i.test(m)) return '이미 사용 중인 ID입니다.';
+  if (/rate limit|too many|over_.*_rate/i.test(m)) return '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+  if (/database error saving new user/i.test(m)) return 'ID를 만들 수 없습니다. 이미 사용 중이거나 SQL 설정이 아직 적용되지 않았을 수 있습니다.';
+  if (/email.*(invalid|not allowed)|invalid.*email|email_address_invalid/i.test(m)) return '내부 가입 주소가 Supabase에서 거부되었습니다. 코드 상단 ID_EMAIL_DOMAIN 값을 MX 레코드가 있는 도메인으로 바꿔 주세요.\n(원문: ' + m + ')';
+  if (/password/i.test(m)) return '비밀번호 오류: ' + m;
+  return m || '알 수 없는 오류가 발생했습니다.';
+}
+async function checkIdAvailable(id) {
+  const bad = validateId(id);
+  if (bad) return { ok: false, msg: bad };
+  const { data, error } = await sb.rpc('username_available', { p_username: id });
+  if (error) return { ok: false, msg: '중복 확인 실패: ' + error.message };
+  return data ? { ok: true, msg: '사용할 수 있는 ID입니다.' } : { ok: false, msg: '이미 사용 중인 ID입니다.' };
+}
+function setHint(r) { const h = byId('idHint'); h.textContent = r ? r.msg : ''; h.className = r ? (r.ok ? 'ok' : 'err') : ''; }
+function setBusy(b) { authBusy = b; ['loginSubmit', 'signupSubmit', 'idCheckBtn'].forEach(i => { byId(i).disabled = b; }); }
+
+async function onAuthSuccess(user) {
+  currentUser = user;
+  try {
+    await enterOwner();
+    history.replaceState(null, '', location.pathname);
+    byId('loginPw').value = ''; byId('signupPw').value = ''; byId('signupPw2').value = '';
+  } catch (e) {
+    try { await sb.auth.signOut(); } catch (x) {}
+    currentUser = null; myArchive = null;
+    authMessage('로그인은 되었지만 아카이브를 불러오지 못했습니다. supabase_setup.sql을 실행했는지 확인해 주세요.\n(' + (e.message || e) + ')', 'err');
+  }
+}
+async function doLogin() {
+  if (authBusy || !sb) return;
+  const id = normId(byId('loginId').value), pw = byId('loginPw').value;
+  if (!id || !pw) { authMessage('ID와 비밀번호를 입력해 주세요.', 'err'); return; }
+  if (!ID_RE.test(id)) { authMessage('ID 또는 비밀번호가 올바르지 않습니다.', 'err'); return; }
+  setBusy(true); authMessage('로그인 중…');
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email: idToEmail(id), password: pw });
+    if (error) { authMessage(mapAuthError(error), 'err'); return; }
+    await onAuthSuccess(data.user);
+  } catch (e) { authMessage(mapAuthError(e), 'err'); }
+  finally { setBusy(false); }
+}
+async function doSignup() {
+  if (authBusy || !sb) return;
+  const id = normId(byId('signupId').value), pw = byId('signupPw').value, pw2 = byId('signupPw2').value;
+  const e1 = validateId(id) || validatePw(pw);
+  if (e1) { authMessage(e1, 'err'); return; }
+  if (pw !== pw2) { authMessage('비밀번호와 비밀번호 확인이 일치하지 않습니다.', 'err'); return; }
+  setBusy(true); authMessage('ID 확인 중…');
+  try {
+    const chk = await checkIdAvailable(id); setHint(chk);
+    if (!chk.ok) { authMessage(chk.msg, 'err'); return; }
+    authMessage('가입 중…');
+    const email = idToEmail(id);
+    let { data, error } = await sb.auth.signUp({ email, password: pw });
+    if (error) { authMessage(mapAuthError(error), 'err'); return; }
+    if (!data.session) { // 가입 직후 자동 로그인
+      const si = await sb.auth.signInWithPassword({ email, password: pw });
+      if (si.error || !si.data.session) {
+        authMessage('가입이 완료되지 않았습니다. Supabase 대시보드에서 "Confirm email" 설정이 꺼져 있는지 확인해 주세요.', 'err');
+        return;
+      }
+      data = si.data;
+    }
+    await onAuthSuccess(data.session.user);
+  } catch (e) { authMessage(mapAuthError(e), 'err'); }
+  finally { setBusy(false); }
+}
+async function doLogout() {
+  if (!currentUser || !sb) return;
+  let synced = true;
+  if (!visitor) {
+    try { clearTimeout(window.__sbSyncTimer); flushEditor(); await syncArchive(); }
+    catch (e) {
+      synced = false;
+      if (!confirm('서버에 저장하지 못한 변경사항이 있을 수 있습니다. 그래도 로그아웃할까요?\n(이 기기에는 로컬 사본이 남습니다)')) return;
+    }
+  }
+  try { await sb.auth.signOut(); } catch (e) {}
+  safeStorage.set(MY_SLUG_KEY, ''); safeStorage.set(MY_NAME_KEY, '');
+  if (!visitor && synced) { // 공용 기기 보호: 서버 저장이 확인된 경우에만 이 기기의 아카이브 사본 삭제 (영상 파일은 유지)
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    delete memStorage[STORAGE_KEY];
+    try { await idbDeleteRecord('state', 'root'); } catch (e) {}
+  }
+  location.replace(location.pathname);
+}
+async function togglePublic() {
+  if (!myArchive || visitor) return;
+  const next = !myArchive.is_public;
+  try {
+    const { error } = await sb.rpc('set_archive_public', { p_public: next });
+    if (error) throw error;
+    myArchive.is_public = next; updateAccountUI();
+    toast(next ? '아카이브를 공개했어요' : '아카이브를 비공개로 전환했어요');
+  } catch (e) { toast('설정 변경 실패: ' + (e.message || e)); }
+}
+function parseSlugInput(v) {
+  v = String(v || '').trim();
+  try { const s = new URL(v).searchParams.get('archive'); if (s) v = s; } catch (e) {}
+  return SLUG_RE.test(v) ? v : '';
+}
+
+/* ---------- 이벤트 연결 ---------- */
+byId('acctLoginBtn').onclick = () => openGate('login', { closable: true });
+byId('acctMenuBtn').onclick = e => { e.stopPropagation(); const m = byId('acctMenu'); m.hidden = !m.hidden; };
+document.addEventListener('click', e => { if (!e.target.closest('#accountStrip')) byId('acctMenu').hidden = true; });
+byId('acctMine').onclick = () => { location.href = location.pathname; };
+byId('acctLogout').onclick = () => { byId('acctMenu').hidden = true; doLogout(); };
+byId('acctTogglePublic').onclick = () => { byId('acctMenu').hidden = true; togglePublic(); };
+byId('acctCopy').onclick = async () => {
+  byId('acctMenu').hidden = true;
+  const slug = (!visitor && myArchive) ? myArchive.slug : viewingSlug;
+  if (!slug) return;
+  const link = archiveLink(slug);
+  try { await navigator.clipboard.writeText(link); toast('공유 링크를 복사했어요'); }
+  catch (e) { window.prompt('공유 링크를 복사하세요', link); }
+};
+byId('gateClose').onclick = closeGate;
+byId('authGate').addEventListener('click', e => { if (e.target === byId('authGate') && gateClosable) closeGate(); });
+byId('landingLogin').onclick = () => openGate('login', { closable: gateClosable });
+byId('landingSignup').onclick = () => openGate('signup', { closable: gateClosable });
+byId('landingMine').onclick = () => { location.href = location.pathname; };
+byId('toSignup').onclick = () => openGate('signup', { closable: gateClosable });
+byId('toLogin').onclick = () => openGate('login', { closable: gateClosable });
+byId('gvLogin').addEventListener('submit', e => { e.preventDefault(); doLogin(); });
+byId('gvSignup').addEventListener('submit', e => { e.preventDefault(); doSignup(); });
+byId('idCheckBtn').onclick = async () => {
+  if (authBusy || !sb) return;
+  const id = normId(byId('signupId').value);
+  setHint(null); setBusy(true);
+  try { setHint(await checkIdAvailable(id)); } finally { setBusy(false); }
+};
+byId('signupId').addEventListener('input', () => setHint(null));
+byId('openSlugBtn').onclick = () => {
+  const s = parseSlugInput(byId('openSlug').value);
+  if (!s) { authMessage('올바른 아카이브 링크 또는 주소 코드를 입력해 주세요.', 'err'); return; }
+  location.href = location.pathname + '?archive=' + encodeURIComponent(s);
+};
+byId('openSlug').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); byId('openSlugBtn').click(); } });
+
+/* ---------- 시작: 로그인 화면을 강제하지 않고, 공개 아카이브 → 내 아카이브 → 안내 화면 순으로 결정 ---------- */
+(async function boot() {
+  try {
+    if (!sb) { showLanding({ message: '서버 연결 라이브러리를 불러오지 못했습니다. 네트워크를 확인해 주세요.', error: true }); return; }
+    const raw = (new URLSearchParams(location.search).get('archive') || '').trim();
+    const slug = SLUG_RE.test(raw) ? raw : '';
+    let session = null;
+    try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
+    if (session) {
+      currentUser = session.user;
+      try {
+        if (!slug) { await enterOwner(); return; }
+        const cachedSlug = safeStorage.get(MY_SLUG_KEY);
+        if (cachedSlug && cachedSlug !== slug) {
+          // 남의 링크: 내 계정 조회를 기다리지 않고 바로 표시하고, 내 정보는 뒤에서 채움
+          myUsername = safeStorage.get(MY_NAME_KEY) || '';
+          await openPublic(slug);
+          fetchMine(false).then(info => {
+            setMine(info);
+            if (myArchive.slug === slug) location.replace(location.pathname); // 캐시가 틀렸고 사실은 내 아카이브
+            else updateAccountUI();
+          }).catch(() => {});
+          return;
+        }
+        const info = await fetchMine(false);
+        setMine(info);
+        if (slug === myArchive.slug) { await enterOwner(); return; }
+        await openPublic(slug); return;
+      } catch (e) {
+        const m = String((e && e.message) || e);
+        if (e && (e.status === 401 || /jwt|not authenticated|invalid token/i.test(m))) {
+          try { await sb.auth.signOut(); } catch (x) {}
+          currentUser = null; myArchive = null; // 만료된 세션 → 방문자로 계속
+        } else { throw e; }
+      }
+    }
+    const target = slug || DEFAULT_ARCHIVE_SLUG;
+    if (target && SLUG_RE.test(target)) { await openPublic(target); return; }
+    showLanding(raw && !slug ? { message: '올바르지 않은 아카이브 주소입니다.', error: true } : {});
+  } catch (e) {
+    showLanding({ message: '연결 오류: ' + ((e && e.message) || e), error: true });
+  }
+})();
 </script>
 </body>
 </html>
