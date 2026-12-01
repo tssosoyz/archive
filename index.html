@@ -466,11 +466,12 @@ body.visitor .mode-pill{pointer-events:none}
 /* 사진 및 영상 라이트박스 */
 .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
 .lightbox img,.lightbox video{max-width:100%;max-height:88dvh;border-radius:10px;object-fit:contain;background:#000}
-.lightbox button{position:absolute;top:16px;right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:22px;z-index:2}
+.lightbox button{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:22px;z-index:2}
 
 /* Account strip + auth gate (하단 툴바와 겹치지 않도록 상단 일반 흐름에 배치) */
 [hidden]{display:none!important}
 body.authboot #shell{visibility:hidden}
+body.lb-open #accountStrip{visibility:hidden}
 #bootLoading{display:none;position:fixed;inset:0;z-index:1;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
 body.authboot #bootLoading{display:flex}
 #accountStrip{position:relative;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.92);border-bottom:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
@@ -518,6 +519,8 @@ body.authboot #bootLoading{display:flex}
       <button type="button" id="acctMine">내 아카이브로 이동</button>
       <button type="button" id="acctCopy">공유 링크 복사</button>
       <button type="button" id="acctTogglePublic">공개 중 · 비공개로 전환</button>
+      <button type="button" id="acctExport" data-export>백업 파일 내보내기</button>
+      <button type="button" id="acctImport" data-import>백업 파일 불러오기</button>
       <button type="button" id="acctLogout" class="danger">로그아웃</button>
     </div>
   </div>
@@ -1170,9 +1173,7 @@ function renderHome(a){
     </main>
     ${editable ? `<div class="bottom-toolbar">
       <button data-bgbtn>배경 변경</button>
-      <button data-export>내보내기</button>
-      <button data-import>불러오기</button>
-      <button data-reset>초기화</button>
+      <button data-reset style="color:var(--danger)">초기화</button>
     </div>` : ""}
   `;
 }
@@ -1288,11 +1289,11 @@ function createFallbackVideoThumb(){
   c.height = 360;
   const ctx = c.getContext("2d");
   const grad = ctx.createLinearGradient(0, 0, 480, 360);
-  grad.addColorStop(0, "#1e2028");
-  grad.addColorStop(1, "#0f1014");
+  grad.addColorStop(0, "#8b8f9c");
+  grad.addColorStop(1, "#5d616e");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 480, 360);
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.fillStyle = "rgba(255,255,255,0.28)";
   ctx.beginPath();
   ctx.arc(240, 180, 40, 0, Math.PI * 2);
   ctx.fill();
@@ -1305,69 +1306,101 @@ function createFallbackVideoThumb(){
   ctx.fill();
   ctx.font = "600 16px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(255,255,255,0.6)";
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
   ctx.fillText("VIDEO", 240, 248);
   return { img: c.toDataURL("image/jpeg", 0.8), r: 0.75, dur: 0 };
 }
 
 function extractVideoMeta(blobUrl, mx = 640){
+  /* 썸네일용 프레임 추출: 화면에 붙인 영상에서 여러 시점을 시도하고, 너무 어두운(검은) 프레임은 건너뜀 */
   return new Promise(resolve => {
     const v = document.createElement("video");
     v.preload = "auto";
     v.muted = true;
+    v.defaultMuted = true;
     v.playsInline = true;
+    v.setAttribute("muted", "");
+    v.setAttribute("playsinline", "");
+    v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1";
+    document.body.appendChild(v); // iOS 등에서는 문서에 붙어 있어야 프레임이 디코딩되는 경우가 많음
 
-    let finished = false;
-    let timer = null;
+    let finished = false, timer = null, best = null, tried = 0, targets = [0];
 
-    const done = res => {
+    const finish = res => {
       if(finished) return;
       finished = true;
       clearTimeout(timer);
-      try{
-        v.pause();
-        v.removeAttribute("src");
-        v.load();
-      }catch(e){}
+      try{ v.pause(); v.removeAttribute("src"); v.load(); v.remove(); }catch(e){}
       resolve(res);
     };
 
-    const drawFrame = () => {
-      try{
-        const vw = v.videoWidth || 480;
-        const vh = v.videoHeight || 360;
-        const k = Math.min(1, mx / Math.max(vw, vh));
-        const c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(vw * k));
-        c.height = Math.max(1, Math.round(vh * k));
-        c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-        const img = c.toDataURL("image/jpeg", 0.76);
-        const r = +(c.height / c.width).toFixed(3);
-        const dur = isFinite(v.duration) ? v.duration : 0;
-        done({ img, r, dur });
-      }catch(e){
-        done(createFallbackVideoThumb());
+    const sample = () => {
+      const vw = v.videoWidth || 480, vh = v.videoHeight || 360;
+      const k = Math.min(1, mx / Math.max(vw, vh));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(vw * k));
+      c.height = Math.max(1, Math.round(vh * k));
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      // 밝기 검사: 투명(그려지지 않음)이거나 거의 검은 프레임이면 점수가 낮음
+      const t = document.createElement("canvas");
+      t.width = 24; t.height = 24;
+      const tc = t.getContext("2d");
+      tc.drawImage(c, 0, 0, 24, 24);
+      const px = tc.getImageData(0, 0, 24, 24).data;
+      let sum = 0, opaque = 0;
+      for(let i = 0; i < px.length; i += 4){
+        if(px[i + 3] > 200){ opaque++; sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; }
       }
+      const score = opaque < 288 ? -1 : sum / opaque;
+      return {
+        img: c.toDataURL("image/jpeg", 0.76),
+        r: +(c.height / c.width).toFixed(3),
+        dur: isFinite(v.duration) ? v.duration : 0,
+        score
+      };
+    };
+
+    const consider = () => {
+      try{
+        const f = sample();
+        if(f.score >= 0 && (!best || f.score > best.score)) best = f;
+        if(f.score >= 14){ finish(f); return true; }
+      }catch(e){}
+      return false;
+    };
+
+    const next = () => {
+      if(finished) return;
+      if(tried >= targets.length){ finish(best || createFallbackVideoThumb()); return; }
+      const t = targets[tried++];
+      try{
+        if(Math.abs(v.currentTime - t) < 0.01){ if(!consider()) next(); }
+        else v.currentTime = t;
+      }catch(e){ next(); }
+    };
+
+    v.onerror = () => finish(best || createFallbackVideoThumb());
+    v.onseeked = () => { if(!finished && !consider()) next(); };
+    v.onloadeddata = async () => {
+      if(finished) return;
+      const d = isFinite(v.duration) ? v.duration : 0;
+      if(d >= 0.4){
+        const cand = [Math.min(0.3, d / 2), d * 0.1, d * 0.25, d * 0.5, d * 0.75]
+          .map(x => Math.max(0, Math.min(x, d - 0.05)));
+        targets = [...new Set(cand.map(x => +x.toFixed(2)))];
+      }
+      try{ await v.play(); v.pause(); }catch(e){} // 첫 프레임을 확실히 디코딩시키는 용도(음소거)
+      next();
     };
 
     timer = setTimeout(() => {
-      if(v.readyState >= 2 && v.videoWidth > 0) drawFrame();
-      else done(createFallbackVideoThumb());
-    }, 1200);
-
-    v.onerror = () => done(createFallbackVideoThumb());
-    v.onloadeddata = () => {
-      if(v.videoWidth > 0 && (!v.duration || v.duration < 0.2)){
-        drawFrame();
-        return;
-      }
+      if(best){ finish(best); return; }
       try{
-        v.currentTime = Math.min(0.15, (v.duration || 0) / 2);
-      }catch(e){
-        drawFrame();
-      }
-    };
-    v.onseeked = drawFrame;
+        if(v.readyState >= 2 && v.videoWidth > 0){ const f = sample(); if(f.score >= 0){ finish(f); return; } }
+      }catch(e){}
+      finish(createFallbackVideoThumb());
+    }, 6000);
+
     v.src = blobUrl;
   });
 }
@@ -1628,7 +1661,7 @@ function paHtml(){
   </div>`;
 }
 function cfHtml(){
-  return `<div class="sh"><div><b>${esc(cf.m)}</b><div class="btns"><button data-cno>취소</button><button data-cyes style="background:var(--danger);color:#fff">삭제</button></div></div></div>`;
+  return `<div class="sh"><div><b>${esc(cf.m)}</b>${cf.sub ? `<p style="margin:8px 0 14px;font-size:13px;line-height:1.6;color:var(--muted);white-space:pre-line">${esc(cf.sub)}</p>` : ""}<div class="btns"><button data-cno>취소</button><button data-cyes style="background:var(--danger);color:#fff">${esc(cf.yes || "삭제")}</button></div></div></div>`;
 }
 
 /* 홈 3컬럼 콜라주 레이아웃 */
@@ -2268,7 +2301,7 @@ document.addEventListener("click", async e => {
   }
   else if(d.import !== undefined){ $("#importFile").click(); return; }
   else if(d.reset !== undefined){
-    cf = { m:"샘플 데이터와 기본 화면 설정으로 초기화할까요?", fn:() => {
+    cf = { m:"정말 초기화할까요?", yes:"초기화", sub:"모든 카테고리·메모·사진이 지워지고 샘플 데이터로 바뀝니다.\n이 기기에 저장된 영상 파일도 함께 삭제됩니다.\n로그인 상태라면 서버에 저장된 내 아카이브와 공유 링크로 보이는 내용도 바뀌며, 되돌릴 수 없습니다.\n필요하면 먼저 상단 계정 메뉴에서 백업 파일을 내보내세요.", fn:() => {
       idbClearStore("videos");
       state = createSeedState();
       items = state.items;
@@ -2585,7 +2618,7 @@ function openGate(view, opts) {
   }
   authMessage(opts.message || '', opts.error ? 'err' : '');
   const first = { landing: 'openSlug', login: 'loginId', signup: 'signupId' }[view];
-  setTimeout(() => { try { byId(first).focus(); } catch (e) {} }, 30);
+  setTimeout(() => { try { const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && ae.closest('#authCard')) return; byId(first).focus(); } catch (e) {} }, 30);
 }
 function closeGate() { byId('authGate').hidden = true; }
 function showLanding(opts) { currentUserSafeUI(); openGate('landing', Object.assign({ closable: false }, opts || {})); }
@@ -2602,6 +2635,8 @@ function updateAccountUI() {
   byId('acctMine').hidden = owner;
   byId('acctCopy').hidden = !(owner || viewingSlug);
   byId('acctTogglePublic').hidden = !owner;
+  byId('acctExport').hidden = !owner;
+  byId('acctImport').hidden = !owner;
   if (owner && myArchive) byId('acctTogglePublic').textContent = myArchive.is_public ? '공개 중 · 비공개로 전환' : '비공개 중 · 공개로 전환';
 }
 function showAppUI() {
@@ -2775,6 +2810,7 @@ function parseSlugInput(v) {
 byId('acctLoginBtn').onclick = () => openGate('login', { closable: true });
 byId('acctMenuBtn').onclick = e => { e.stopPropagation(); const m = byId('acctMenu'); m.hidden = !m.hidden; };
 document.addEventListener('click', e => { if (!e.target.closest('#accountStrip')) byId('acctMenu').hidden = true; });
+byId('acctMenu').addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => { byId('acctMenu').hidden = true; }, 0); });
 byId('acctMine').onclick = () => { location.href = location.pathname; };
 byId('acctLogout').onclick = () => { byId('acctMenu').hidden = true; doLogout(); };
 byId('acctTogglePublic').onclick = () => { byId('acctMenu').hidden = true; togglePublic(); };
@@ -2808,6 +2844,10 @@ byId('openSlugBtn').onclick = () => {
   location.href = location.pathname + '?archive=' + encodeURIComponent(s);
 };
 byId('openSlug').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); byId('openSlugBtn').click(); } });
+
+/* 확대 보기(영상/사진)가 열려 있는 동안 상단 계정 바를 숨겨 닫기(×) 버튼이 가려지지 않게 함 */
+const renderBase = render;
+render = function () { renderBase.apply(this, arguments); document.body.classList.toggle('lb-open', !!lightboxMedia); };
 
 /* ---------- 시작: 로그인 화면을 강제하지 않고, 공개 아카이브 → 내 아카이브 → 안내 화면 순으로 결정 ---------- */
 (async function boot() {
