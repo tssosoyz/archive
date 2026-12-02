@@ -260,6 +260,13 @@ body.visitor .mode-pill{pointer-events:none}
   transition:background .15s;
 }
 .new-bar button:active{background:#ececee}
+.folder-actions{gap:8px}
+.folder-add-wrap{position:relative;display:flex;align-items:center}
+.folder-plus{width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:300;line-height:1;border-radius:12px;color:var(--ink)}
+.folder-plus:active{background:rgba(0,0,0,.05)}
+.add-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:35;width:150px;padding:6px;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.12);backdrop-filter:blur(14px)}
+.add-menu button{display:block;width:100%;padding:11px 12px;text-align:left;font-size:14px;border-radius:9px;font-weight:600}
+.add-menu button:active{background:var(--surface)}
 
 /* 2컬럼 가변 높이 메이슨리 그리드 (메모 목록) */
 .memo-grid{position:relative;margin:6px 16px 24px}
@@ -482,7 +489,12 @@ body.authboot #shell{visibility:hidden}
 body.lb-open #accountStrip{visibility:hidden}
 #bootLoading{display:none;position:fixed;inset:0;z-index:1;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
 body.authboot #bootLoading{display:flex}
-#accountStrip{position:relative;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.92);border-bottom:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#accountStrip{position:sticky;top:0;z-index:25;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.76);border-bottom:1px solid rgba(232,232,232,.7);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.acct-leading{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.acct-menu-icon{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;font-size:20px;line-height:1;color:var(--ink);flex-shrink:0;padding:0}
+.acct-menu-icon:active{background:rgba(0,0,0,.06)}
+#globalMode{display:flex;align-items:center;flex-shrink:0}
+#globalMode .mode-pill{font-size:12px;padding:7px 12px}
 #acctLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct-btn{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;flex-shrink:0}
 .acct-btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -517,11 +529,12 @@ body.authboot #bootLoading{display:flex}
 <div id="bootLoading">불러오는 중…</div>
 <div class="shell" id="shell">
   <div id="accountStrip" hidden>
-    <span id="acctLabel"></span>
-    <div class="acct-actions">
+    <div class="acct-leading">
+      <button type="button" class="acct-menu-icon" id="acctMenuBtn" hidden aria-label="계정 메뉴" aria-haspopup="true">☰</button>
       <button type="button" class="acct-btn dark" id="acctLoginBtn" hidden>로그인 / 가입</button>
-      <button type="button" class="acct-btn" id="acctMenuBtn" hidden aria-haspopup="true">계정 ▾</button>
+      <span id="acctLabel"></span>
     </div>
+    <div id="globalMode"></div>
     <div id="acctMenu" hidden>
       <div class="acct-id" id="acctMenuId"></div>
       <button type="button" id="acctMine">내 아카이브로 이동</button>
@@ -1117,6 +1130,8 @@ function modeSwitchHtml(){
 function render(){
   const a = $("#app");
   if(!a) return;
+  const globalMode = byId("globalMode");
+  if(globalMode) globalMode.innerHTML = modeSwitchHtml();
 
   if(view.n === "home") renderHome(a);
   else if(view.n === "folder") renderFolder(a);
@@ -1166,10 +1181,6 @@ function renderHome(a){
 
   a.innerHTML = `
     <div class="home-top">
-    <div class="top-nav home-nav">
-      <div class="nav-left"><span style="font-size:11px;letter-spacing:.08em;color:var(--muted);font-weight:700">ARCHIVE</span></div>
-      <div class="nav-actions">${modeSwitchHtml()}</div>
-    </div>
     <header class="home-head">
         <div class="heading">
           <h1 id="homeTitle" ${editable ? 'contenteditable="true" spellcheck="false"' : ""}>${esc(state.title || "Collection")}</h1>
@@ -1204,19 +1215,11 @@ function renderFolder(a){
         <button class="nav-back" data-home aria-label="홈으로">‹</button>
         <h1 class="nav-title">${esc(f.n)}</h1>
       </div>
-      <div class="nav-actions">
-        ${editable ? `<button class="icon-btn" data-editf="${view.id}" title="카테고리 수정">✎</button>` : ""}
-        ${modeSwitchHtml()}
+      <div class="nav-actions folder-actions">
+        ${editable ? `<button class="icon-btn" data-editf="${view.id}" title="카테고리 수정" aria-label="카테고리 수정">✎</button><div class="folder-add-wrap"><button class="folder-plus" data-addmenu aria-label="메모 추가" aria-expanded="false">＋</button><div class="add-menu" data-addchoices hidden><button data-newm="note">일반 메모</button><button data-newm="cal">캘린더</button></div></div>` : ""}
       </div>
     </div>
-    ${(f.desc || editable) ? `<div class="cat-subbar">
-      <span class="cat-desc-text">${esc(f.desc || "")}</span>
-      ${editable ? `<span class="status-chip ${f.public !== false ? "pub" : ""}">${f.public !== false ? "전시 공개 중" : "비공개 서랍"}</span>` : ""}
-    </div>` : ""}
-    ${editable ? `<div class="new-bar">
-      <button data-newm="note">+ 일반 메모</button>
-      <button data-newm="cal">+ 캘린더</button>
-    </div>` : ""}
+    ${f.desc ? `<div class="cat-subbar"><span class="cat-desc-text">${esc(f.desc)}</span></div>` : ""}
     <div class="memo-grid">${ms || `<div class="empty-msg">${editable ? "새 메모를 추가해 기록을 시작해 보세요." : "전시된 기록이 아직 없습니다."}</div>`}</div>
   `;
 }
@@ -2102,10 +2105,15 @@ document.addEventListener("click", async e => {
   if(noClick){ noClick = false; return; }
   if(e.target.closest("a.ytlink")) return;
 
-  const t = e.target.closest("[data-togglemode],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],.sh");
+  const t = e.target.closest("[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],.sh");
   if(!t) return;
   const d = t.dataset;
 
+  if(d.addmenu !== undefined){
+    const menu = t.parentElement.querySelector("[data-addchoices]");
+    if(menu){ menu.hidden = !menu.hidden; t.setAttribute("aria-expanded", String(!menu.hidden)); }
+    return;
+  }
   if(d.togglemode !== undefined && visitor) return;
   if(d.togglemode !== undefined){
     flushEditor();
