@@ -788,7 +788,7 @@ function createSeedState(){
       m_3: {
         kind:"m", f:"c_places", type:"cal", title:"공간 기록 달력",
         text:"", days:{ [d1]:"조용한 동네 책방에서 엽서 두 장 구입.", [d2]:"창가로 햇빛이 길게 들어오던 오후의 카페." },
-        w:true, public:true, o:0, c:now-86400000*5, u:now-1800000
+        w:true, dP:true, public:true, o:0, c:now-86400000*5, u:now-1800000
       },
       m_4: {
         kind:"m", f:"c_daily", type:"note", title:"기록을 남기는 기준",
@@ -1238,11 +1238,11 @@ function renderMemo(a){
     let g = ["일","월","화","수","목","금","토"].map(x => `<div class="d">${x}</div>`).join("") + "<div></div>".repeat(first);
     for(let d = 1; d <= len; d++){
       const k = key(y,mo,d);
-      const dk = m.dP ? dayImg(view.id, m, k) : null;
+      const dk = m.dP !== false ? dayImg(view.id, m, k) : null;
       g += `<div data-day="${k}" class="${k === selDay ? "on" : ""} ${ds.has(k) ? "has" : ""} ${dk ? "pd" : ""}"${dk ? ` style="background-image:url(${dk})"` : ""}>${d}</div>`;
     }
     const dayText = (m.days || {})[selDay] || "";
-    body = `<div class="cal${m.dP ? " dp" : ""}">
+    body = `<div class="cal${m.dP !== false ? " dp" : ""}">
       <div class="h"><button data-mv="-1">‹</button><b>${y}년 ${mo+1}월</b><button data-mv="1">›</button></div>
       <div class="g">${g}</div>
     </div>
@@ -1699,7 +1699,7 @@ function cardIn(id, v){
 
 function opHtml(){
   const m = items[view.id];
-  const row = (k, l) => `<button class="tg" data-tg="${k}"><span>${l}</span><i class="${m[k] ? "on" : ""}"></i></button>`;
+  const row = (k, l) => `<button class="tg" data-tg="${k}"><span>${l}</span><i class="${(k === "dP" ? m[k] !== false : !!m[k]) ? "on" : ""}"></i></button>`;
   const chip = (k, l) => `<button class="chip ${m[k] ? "on" : ""}" data-tg="${k}">${l}${m[k] ? " 숨김" : ""}</button>`;
   const bx = p => `<svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" stroke-width="1.8">${p}</svg>`;
   const ic1 = bx('<rect x="5" y="2" width="12" height="12" rx="2"/>');
@@ -2060,7 +2060,7 @@ function daySet(id, m){
 }
 function photos(id, d){
   const mm = items[id];
-  const dtk = mm && mm.type === "cal" && mm.dP ? dayThumbKey(id, mm, d) : null;
+  const dtk = mm && mm.type === "cal" && mm.dP !== false ? dayThumbKey(id, mm, d) : null;
   const tk = thumbKey(id, items[id]);
   const ps = Object.entries(items).filter(([,v]) => isMedia(v) && v.m === id && v.d === d).sort((a,b) => a[1].u - b[1].u);
   const editable = !isExhibit();
@@ -2089,7 +2089,7 @@ function mini(id, m){
   const ds = daySet(id, m);
   let g = ["일","월","화","수","목","금","토"].map(x => `<div class="wd" style="color:var(--muted)">${x}</div>`).join("") + "<div></div>".repeat(f);
   for(let d = 1; d <= L; d++){
-    const kk = key(y,mo,d), dk = m.dP ? dayImg(id, m, kk) : null;
+    const kk = key(y,mo,d), dk = m.dP !== false ? dayImg(id, m, kk) : null;
     g += `<div class="${d === n.getDate() ? "td" : ""} ${ds.has(kk) ? "hs" : ""} ${dk ? "pd" : ""}"${dk ? ` style="background-image:url(${dk})"` : ""}>${d}</div>`;
   }
   const hasTopThumbnail = !m.hP && !!thumbKey(id, m);
@@ -2097,7 +2097,7 @@ function mini(id, m){
   // 날짜 사진이 있는 캘린더는 주별 행 높이를 셀 너비와 같게 잡아 카드 전체가 자연스럽게 늘어나도록 함.
   const weekRows = Math.ceil((f + L) / 7);
   const calendarRows = `22px repeat(${weekRows}, calc((100cqw - 12px) / 7))`;
-  return `<div class="sub">${y}년 ${mo+1}월</div><div class="mc${m.dP ? " dp " + dayPhotoLayout : ""}"${m.dP && !hasTopThumbnail ? ` style="--calendar-rows:${calendarRows}"` : ""}>${g}</div>`;
+  return `<div class="sub">${y}년 ${mo+1}월</div><div class="mc${m.dP !== false ? " dp " + dayPhotoLayout : ""}"${m.dP !== false && !hasTopThumbnail ? ` style="--calendar-rows:${calendarRows}"` : ""}>${g}</div>`;
 }
 
 /* 통합 클릭 및 터치 이벤트 핸들러 */
@@ -2281,6 +2281,7 @@ document.addEventListener("click", async e => {
       days:isCal ? {} : undefined,
       public:true,
       w:isCal,
+      dP:isCal,
       o:minO,
       c:Date.now(),
       u:Date.now()
@@ -2339,7 +2340,7 @@ document.addEventListener("click", async e => {
   }
   else if(d.tg){
     const m = items[view.id];
-    if(m){ m[d.tg] = !m[d.tg]; persist(); }
+    if(m){ m[d.tg] = d.tg === "dP" ? !(m.dP !== false) : !m[d.tg]; persist(); }
   }
   else if(d.tgpub !== undefined){
     const m = items[view.id];
