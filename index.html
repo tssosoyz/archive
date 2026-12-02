@@ -31,7 +31,7 @@ button{cursor:pointer}
   background:var(--bg);
   position:relative;
   box-shadow:0 0 0 1px rgba(0,0,0,.05),0 18px 50px rgba(0,0,0,.06);
-  padding-top:env(safe-area-inset-top,0px);
+  padding-top:calc(env(safe-area-inset-top,0px) + 48px);
   padding-bottom:calc(76px + env(safe-area-inset-bottom,0px));
   background-size:cover;
   background-position:center;
@@ -53,8 +53,9 @@ body.visitor .mode-pill{pointer-events:none}
 
 /* 상단 바 */
 .top-nav{
+  position:-webkit-sticky;
   position:sticky;
-  top:0;
+  top:calc(env(safe-area-inset-top,0px) + 48px);
   z-index:15;
   background:rgba(255,255,255,.92);
   backdrop-filter:blur(12px);
@@ -66,7 +67,7 @@ body.visitor .mode-pill{pointer-events:none}
   justify-content:space-between;
   gap:8px;
 }
-.home-top{position:sticky;top:0;z-index:15;background:rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.home-top{position:-webkit-sticky;position:sticky;top:calc(env(safe-area-inset-top,0px) + 48px);z-index:15;background:rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .folder-top-nav{background:rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .top-nav.home-nav{position:static;border-bottom:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .nav-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
@@ -489,7 +490,7 @@ body.authboot #shell{visibility:hidden}
 body.lb-open #accountStrip{visibility:hidden}
 #bootLoading{display:none;position:fixed;inset:0;z-index:1;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
 body.authboot #bootLoading{display:flex}
-#accountStrip{position:sticky;top:0;z-index:25;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.76);border-bottom:1px solid rgba(232,232,232,.7);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#accountStrip{position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:min(480px,100vw);z-index:25;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.76);border-bottom:1px solid rgba(232,232,232,.7);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .acct-leading{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
 .acct-menu-icon{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;font-size:20px;line-height:1;color:var(--ink);flex-shrink:0;padding:0}
 .acct-menu-icon:active{background:rgba(0,0,0,.06)}
@@ -1216,7 +1217,7 @@ function renderFolder(a){
         <h1 class="nav-title">${esc(f.n)}</h1>
       </div>
       <div class="nav-actions folder-actions">
-        ${editable ? `<button class="icon-btn" data-editf="${view.id}" title="카테고리 수정" aria-label="카테고리 수정">✎</button><div class="folder-add-wrap"><button class="folder-plus" data-addmenu aria-label="메모 추가" aria-expanded="false">＋</button><div class="add-menu" data-addchoices hidden><button data-newm="note">일반 메모</button><button data-newm="cal">캘린더</button></div></div>` : ""}
+        ${editable ? `<div class="folder-add-wrap"><button class="folder-plus" data-addmenu aria-label="메모 추가" aria-expanded="false">＋</button><div class="add-menu" data-addchoices hidden><button data-newm="note">일반 메모</button><button data-newm="cal">캘린더</button></div></div>` : ""}
       </div>
     </div>
     ${f.desc ? `<div class="cat-subbar"><span class="cat-desc-text">${esc(f.desc)}</span></div>` : ""}
