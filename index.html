@@ -57,10 +57,10 @@ body.visitor .mode-pill{pointer-events:none}
   position:sticky;
   top:calc(env(safe-area-inset-top,0px) + 48px);
   z-index:15;
-  background:rgba(255,255,255,.92);
+  background:rgba(255,255,255,.12);
   backdrop-filter:blur(12px);
   -webkit-backdrop-filter:blur(12px);
-  border-bottom:1px solid var(--line);
+  border-bottom:1px solid rgba(232,232,232,.45);
   padding:10px 16px;
   display:flex;
   align-items:center;
@@ -490,7 +490,7 @@ body.authboot #shell{visibility:hidden}
 body.lb-open #accountStrip{visibility:hidden}
 #bootLoading{display:none;position:fixed;inset:0;z-index:1;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
 body.authboot #bootLoading{display:flex}
-#accountStrip{position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:min(480px,100vw);z-index:25;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.76);border-bottom:1px solid rgba(232,232,232,.7);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#accountStrip{position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:min(480px,100vw);z-index:25;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.76);border-bottom:1px solid rgba(232,232,232,.7);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);cursor:pointer}
 .acct-leading{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
 .acct-menu-icon{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;font-size:20px;line-height:1;color:var(--ink);flex-shrink:0;padding:0}
 .acct-menu-icon:active{background:rgba(0,0,0,.06)}
@@ -499,7 +499,7 @@ body.authboot #bootLoading{display:flex}
 #acctLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct-btn{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;flex-shrink:0}
 .acct-btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
-#acctMenu{position:absolute;right:12px;top:calc(100% + 6px);min-width:210px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;z-index:30}
+#acctMenu{position:absolute;left:12px;top:calc(100% + 6px);min-width:210px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px;z-index:30}
 #acctMenu .acct-id{padding:8px 12px 6px;font-size:12px;color:var(--muted);font-weight:600}
 #acctMenu button{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:9px;font-size:13.5px;color:var(--ink)}
 #acctMenu button:active{background:var(--surface)}
@@ -1268,7 +1268,6 @@ function renderMemo(a){
       <div class="nav-actions">
         ${editable && m.type !== "cal" ? `<button class="icon-btn" data-chk title="체크리스트">☑︎</button>` : ""}
         ${editable ? `<button class="icon-btn" data-opt title="카드 표시 및 공개 설정">⋯</button>` : ""}
-        ${modeSwitchHtml()}
       </div>
     </div>
     <div class="page">
@@ -2953,6 +2952,14 @@ function parseSlugInput(v) {
 byId('acctLoginBtn').onclick = () => openGate('login', { closable: true });
 byId('acctMenuBtn').onclick = e => { e.stopPropagation(); const m = byId('acctMenu'); m.hidden = !m.hidden; };
 document.addEventListener('click', e => { if (!e.target.closest('#accountStrip')) byId('acctMenu').hidden = true; });
+byId('accountStrip').addEventListener('click', e => {
+  if (e.target.closest('button, #acctMenu')) return;
+  byId('acctMenu').hidden = true;
+  if (typeof flushEditor === 'function') flushEditor();
+  sheet = null; ytSheet = null; catMenu = null; op = false; pa = null; cf = null;
+  if (view.n !== 'home') { view = { n: 'home' }; render(); }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
 byId('acctMenu').addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => { byId('acctMenu').hidden = true; }, 0); });
 byId('acctMine').onclick = () => { location.href = location.pathname; };
 byId('acctLogout').onclick = () => { byId('acctMenu').hidden = true; doLogout(); };
