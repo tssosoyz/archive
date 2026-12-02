@@ -323,20 +323,24 @@ body.visitor .mode-pill{pointer-events:none}
 .ck{width:22px;height:22px;border-radius:50%;border:1.8px solid #bbb;margin-top:5px;flex:none;color:#fff;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center}
 .ck.on{background:var(--ink);border-color:var(--ink)}
 
-.ph{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
-.ph.single{grid-template-columns:1fr}
-.ph.single img{aspect-ratio:auto;max-height:420px}
-.m .ph{grid-template-columns:repeat(2,1fr);gap:6px}
+.ph{display:flex;align-items:flex-start;gap:10px;margin-top:14px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.ph::-webkit-scrollbar{display:none}
+.ph .pw{position:relative;flex:0 0 auto;height:var(--ph-h, 220px)}
+.ph img{height:100%;width:auto;max-width:none;object-fit:contain;border-radius:12px;display:block;cursor:pointer;background:#18181b}
+.ph.single{display:block}
+.ph.single .pw{width:100%;height:auto}
+.ph.single img{width:100%;height:auto;max-height:420px;object-fit:cover}
+.m .ph{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;overflow:visible}
 .m.w .ph{grid-template-columns:repeat(3,1fr);gap:6px}
-.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block;cursor:pointer;background:#18181b}
-.pw{position:relative}
-.pw-btn{position:absolute;z-index:2;width:30px;height:30px;border-radius:50%;background:rgba(17,17,17,.62);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 6px rgba(0,0,0,.28);transition:transform .12s ease,background .15s ease;padding:0}
+.m .ph .pw{height:auto}
+.m .ph img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+.pw-btn{position:absolute;z-index:2;width:30px;height:30px;border-radius:50%;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1;transition:transform .12s ease,background .15s ease,opacity .15s ease;padding:0}
 .pw-btn:active{transform:scale(.88)}
-.pw-star{top:8px;left:8px;color:rgba(255,255,255,.72)}
-.pw-star.on{background:rgba(17,17,17,.82);color:#ffd60a}
-.pw-cal{top:8px;right:8px;font-size:15px;opacity:.75}
-.pw-cal.on{background:rgba(17,17,17,.85);opacity:1;box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 2px 6px rgba(0,0,0,.3)}
-.pw-del{bottom:8px;right:8px;font-size:16px;font-weight:600;background:rgba(17,17,17,.68);color:#fff}
+.pw-star{top:6px;left:6px;color:rgba(255,255,255,.85);text-shadow:0 1px 4px rgba(0,0,0,.65)}
+.pw-star.on{color:#ffd60a;text-shadow:0 1px 5px rgba(0,0,0,.75)}
+.pw-cal{top:6px;right:6px;font-size:16px;opacity:.68;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
+.pw-cal.on{opacity:1;filter:drop-shadow(0 1px 4px rgba(0,0,0,.85))}
+.pw-del{bottom:8px;right:8px;font-size:16px;font-weight:600;background:rgba(17,17,17,.68);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 6px rgba(0,0,0,.28)}
 .pw-del:active{background:var(--danger)}
 .vbadge{position:absolute;left:8px;bottom:8px;background:rgba(17,17,17,.82);color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:3px;pointer-events:none;backdrop-filter:blur(4px)}
 .ytlink{position:absolute;left:8px;right:44px;bottom:8px;background:rgba(17,17,17,.86);color:#fff;font-size:10.5px;font-weight:600;padding:5px 8px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:3px;text-decoration:none;backdrop-filter:blur(6px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(0,0,0,.25)}
@@ -1172,17 +1176,9 @@ function render(){
     const posterBtn = (lightboxMedia.type === "video" && lightboxMedia.id && !visitor) ? `<button type="button" class="poster-btn" data-setposter>이 장면을 썸네일로</button>` : "";
     const posterHint = lightboxMedia.pick ? `<div class="poster-hint">영상을 움직여 원하는 장면에서 멈추고 '이 장면을 썸네일로'를 누르세요 ${esc(lightboxMedia.note || "")}<br>다 골랐으면 ×를 눌러 닫으세요</div>` : "";
     let lbActions = "";
-    if(lbItem && view.n === "memo" && !isExhibit() && !visitor){
-      const curMemo = items[view.id];
-      const isThumb = thumbKey(view.id, curMemo) === lightboxMedia.id;
-      const isCal = curMemo && curMemo.type === "cal";
-      const isDayThumb = isCal && lbItem.d && dayThumbKey(view.id, curMemo, lbItem.d) === lightboxMedia.id;
+    if(lbItem && lbItem.kind === "v" && view.n === "memo" && !isExhibit() && !visitor){
       lbActions = `<div class="lb-bar">
-        ${lbItem.kind === "v" ? `<button type="button" data-pickposter="${lightboxMedia.id}">썸네일 장면 고르기</button>` : ""}
-        ${lbItem.kind === "yt" ? `<a href="${esc(lbItem.url)}" target="_blank" rel="noopener noreferrer">↗ YouTube 열기</a>` : ""}
-        <button type="button" class="${isThumb ? "active" : ""}" data-lbthumb="${lightboxMedia.id}">${isCal ? "카드 " : ""}대표 썸네일${isThumb ? " 해제" : " 지정"}</button>
-        ${isCal && lbItem.d ? `<button type="button" class="${isDayThumb ? "active" : ""}" data-lbdthumb="${lightboxMedia.id}">이 날짜 칸 사진${isDayThumb ? " ✓" : ""}</button>` : ""}
-        <button type="button" class="danger" data-lbdel="${lightboxMedia.id}">삭제</button>
+        <button type="button" data-pickposter="${lightboxMedia.id}">썸네일 장면 고르기</button>
       </div>`;
     }
     a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}<button data-closelb>×</button>${posterBtn}${posterHint}${lbActions}</div>`);
@@ -2020,8 +2016,39 @@ function blocksHtml(m){
 }
 
 const grow = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
+function layoutPhotos(){
+  document.querySelectorAll(".page .ph:not(.single)").forEach(ph => {
+    const W = ph.clientWidth || (document.querySelector(".page")?.clientWidth - 36) || 340;
+    const gap = 10;
+    const pws = [...ph.querySelectorAll(".pw")];
+    if(!pws.length) return;
+    const twoColH = (W - gap) / 2; // 지금의 사진 두 장일 때의 높이(1:1 기준)
+    const firstImg = pws[0].querySelector("img");
+    let firstNatR = parseFloat(ph.dataset.firstr) || 1;
+    if(firstImg && firstImg.naturalWidth > 0 && firstImg.naturalHeight > 0){
+      firstNatR = firstImg.naturalHeight / firstImg.naturalWidth;
+    }
+    // 첫 장 사진이 기본 2컬럼 폭((W - gap)/2)일 때의 자연 높이(최대 420px 제한)
+    const baseW = (W - gap) / 2;
+    const firstH = Math.min(420, Math.max(110, Math.round(baseW * firstNatR)));
+    // firstH 높이로 모든 사진을 원본 비율대로 나열했을 때 전체 가로 폭 계산
+    let totalW = gap * (pws.length - 1);
+    pws.forEach((pw, idx) => {
+      const im = pw.querySelector("img");
+      let r = idx === 0 ? firstNatR : 1;
+      if(im && im.naturalWidth > 0 && im.naturalHeight > 0){
+        r = im.naturalHeight / im.naturalWidth;
+      }
+      totalW += firstH / r;
+    });
+    // 오른쪽 끝까지 화면이 다 차면(totalW > W + 1) 지금의 사진 두 장일 때의 높이(twoColH)로 바꾸고 옆으로 슬라이드
+    const finalH = totalW > W + 1 ? Math.round(twoColH) : firstH;
+    ph.style.setProperty("--ph-h", finalH + "px");
+  });
+}
 function afterMemo(){
   document.querySelectorAll(".bk textarea").forEach(grow);
+  layoutPhotos();
   if(pf){ const t = document.querySelector(`[data-bi="${pf.i}"]`); if(t){ t.focus(); try{ t.setSelectionRange(pf.p, pf.p); }catch(e){} } pf = null; }
 }
 
@@ -2047,7 +2074,11 @@ function layoutGrid(order, drag){
 addEventListener("resize", () => {
   if(view.n === "home") layoutCatGrid();
   if(view.n === "folder") layoutGrid();
+  if(view.n === "memo") layoutPhotos();
 });
+document.addEventListener("load", e => {
+  if(e.target && e.target.tagName === "IMG" && e.target.closest(".page .ph")) layoutPhotos();
+}, true);
 
 document.addEventListener("focusin", e => {
   if(e.target.dataset && e.target.dataset.bi !== undefined) lf = { id:view.id, i:+e.target.dataset.bi };
@@ -2098,7 +2129,8 @@ function photos(id, d){
   const ps = Object.entries(items).filter(([,v]) => isMedia(v) && v.m === id && v.d === d).sort((a,b) => a[1].u - b[1].u);
   const editable = !isExhibit();
   if(!ps.length && !editable) return "";
-  return `<div class="ph${ps.length === 1 ? " single" : ""}">${ps.map(([k, v]) => {
+  const firstR = (ps[0] && ps[0][1] && ps[0][1].r) ? ps[0][1].r : 1;
+  return `<div class="ph${ps.length === 1 ? " single" : ""}" data-firstr="${firstR}" data-count="${ps.length}">${ps.map(([k, v]) => {
     const isVid = v.kind === "v";
     const isYt = v.kind === "yt";
     const tapAttr = isVid ? `data-playv="${k}"` : `data-lb="${v.img}" data-lbid="${k}"`;
