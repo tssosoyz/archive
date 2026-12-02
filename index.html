@@ -263,6 +263,7 @@ body.visitor .mode-pill{pointer-events:none}
 /* 2컬럼 가변 높이 메이슨리 그리드 (메모 목록) */
 .memo-grid{position:relative;margin:6px 16px 24px}
 .m{
+  container-type:inline-size;
   background:var(--card);
   border-radius:14px;
   padding:14px;
@@ -296,6 +297,7 @@ body.visitor .mode-pill{pointer-events:none}
 .mc .pd{background-size:cover;background-position:center;color:#fff;text-shadow:0 1px 3px #000;font-weight:600}
 .mc .pd::after{display:none}
 .mc.dp.compact-days div{min-height:24px}
+.mc.dp.square-days{grid-template-rows:var(--calendar-rows)}
 .mc.dp.square-days div:not(.wd){aspect-ratio:1;min-height:0;padding:0;display:flex;align-items:center;justify-content:center}
 
 /* 메모 상세 & 에디터 페이지 */
@@ -2088,7 +2090,10 @@ function mini(id, m){
   }
   const hasTopThumbnail = !m.hP && !!thumbKey(id, m);
   const dayPhotoLayout = hasTopThumbnail ? "compact-days" : "square-days";
-  return `<div class="sub">${y}년 ${mo+1}월</div><div class="mc${m.dP ? " dp " + dayPhotoLayout : ""}">${g}</div>`;
+  // 날짜 사진이 있는 캘린더는 주별 행 높이를 셀 너비와 같게 잡아 카드 전체가 자연스럽게 늘어나도록 함.
+  const weekRows = Math.ceil((f + L) / 7);
+  const calendarRows = `22px repeat(${weekRows}, calc((100cqw - 12px) / 7))`;
+  return `<div class="sub">${y}년 ${mo+1}월</div><div class="mc${m.dP ? " dp " + dayPhotoLayout : ""}"${m.dP && !hasTopThumbnail ? ` style="--calendar-rows:${calendarRows}"` : ""}>${g}</div>`;
 }
 
 /* 통합 클릭 및 터치 이벤트 핸들러 */
