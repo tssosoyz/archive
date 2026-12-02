@@ -67,6 +67,7 @@ body.visitor .mode-pill{pointer-events:none}
   gap:8px;
 }
 .home-top{position:sticky;top:0;z-index:15;background:rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.folder-top-nav{background:rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .top-nav.home-nav{position:static;border-bottom:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .nav-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
 .nav-back{font-size:26px;line-height:1;padding:2px 8px 2px 0;color:var(--ink)}
@@ -1198,7 +1199,7 @@ function renderFolder(a){
   const ms = list.map(([id, v]) => `<div class="m ${v.w || v.type === "cal" ? "w" : ""}" data-memo="${id}">${cardIn(id, v)}</div>`).join("");
 
   a.innerHTML = `
-    <div class="top-nav">
+    <div class="top-nav folder-top-nav">
       <div class="nav-left">
         <button class="nav-back" data-home aria-label="홈으로">‹</button>
         <h1 class="nav-title">${esc(f.n)}</h1>
