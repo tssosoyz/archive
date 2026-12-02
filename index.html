@@ -466,6 +466,10 @@ body.visitor .mode-pill{pointer-events:none}
 /* 사진 및 영상 라이트박스 */
 .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
 .lightbox img,.lightbox video{max-width:100%;max-height:88dvh;border-radius:10px;object-fit:contain;background:#000}
+.swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);padding:0}
+.swatch.active{border-color:var(--ink);box-shadow:0 0 0 2px #fff inset}
+.lightbox .poster-hint{position:absolute;left:16px;right:70px;top:calc(60px + env(safe-area-inset-top,0px));color:rgba(255,255,255,.88);font-size:12px;line-height:1.55;pointer-events:none}
+.lightbox button.poster-btn{top:calc(16px + env(safe-area-inset-top,0px));left:16px;right:auto;width:auto;height:auto;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;background:rgba(255,255,255,.92);color:#111}
 .lightbox button{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:22px;z-index:2}
 
 /* Account strip + auth gate (하단 툴바와 겹치지 않도록 상단 일반 흐름에 배치) */
@@ -1090,9 +1094,11 @@ function applyBg(){
   if(!shell || !veil) return;
   if(state.bg){
     shell.style.backgroundImage = `url('${state.bg}')`;
+    shell.style.backgroundColor = "";
     veil.style.display = "block";
   }else{
     shell.style.backgroundImage = "";
+    shell.style.backgroundColor = /^#[0-9a-fA-F]{6}$/.test(state.bgColor || "") ? state.bgColor : "";
     veil.style.display = "none";
   }
 }
@@ -1114,7 +1120,7 @@ function render(){
 
   if(sheet){
     a.insertAdjacentHTML("beforeend", sheetHtml());
-    if(sheet.rawImg) initCropPreview();
+    if(sheet.rawImg && !(sheet.kind === "bg" && sheet.mode === "color")) initCropPreview();
   }
   if(ytSheet && view.n === "memo") a.insertAdjacentHTML("beforeend", ytSheetHtml());
   if(catMenu !== null) a.insertAdjacentHTML("beforeend", catMenuHtml());
@@ -1123,9 +1129,11 @@ function render(){
   if(cf) a.insertAdjacentHTML("beforeend", cfHtml());
   if(lightboxMedia){
     const inner = lightboxMedia.type === "video"
-      ? `<video src="${lightboxMedia.src}" poster="${lightboxMedia.poster || ""}" controls autoplay playsinline></video>`
+      ? `<video src="${lightboxMedia.src}" poster="${lightboxMedia.poster || ""}" controls ${lightboxMedia.pick ? "" : "autoplay"} playsinline></video>`
       : `<img src="${lightboxMedia.src}" alt="">`;
-    a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}<button data-closelb>×</button></div>`);
+    const posterBtn = (lightboxMedia.type === "video" && lightboxMedia.id && !visitor) ? `<button type="button" class="poster-btn" data-setposter>이 장면을 썸네일로</button>` : "";
+    const posterHint = lightboxMedia.pick ? `<div class="poster-hint">영상을 움직여 원하는 장면에서 멈추고 '이 장면을 썸네일로'를 누르세요 ${esc(lightboxMedia.note || "")}<br>다 골랐으면 ×를 눌러 닫으세요</div>` : "";
+    a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}<button data-closelb>×</button>${posterBtn}${posterHint}</div>`);
   }
 
   if(view.n === "home") layoutCatGrid();
@@ -1308,7 +1316,7 @@ function createFallbackVideoThumb(){
   ctx.textAlign = "center";
   ctx.fillStyle = "rgba(255,255,255,0.85)";
   ctx.fillText("VIDEO", 240, 248);
-  return { img: c.toDataURL("image/jpeg", 0.8), r: 0.75, dur: 0 };
+  return { img: c.toDataURL("image/jpeg", 0.8), r: 0.75, dur: 0, fallback: true };
 }
 
 function extractVideoMeta(blobUrl, mx = 640){
@@ -1405,7 +1413,7 @@ function extractVideoMeta(blobUrl, mx = 640){
   });
 }
 
-async function openVideoPlayer(vidId){
+async function openVideoPlayer(vidId, opts){
   const item = items[vidId];
   if(!item) return;
   let playUrl = videoUrlCache.get(vidId);
@@ -1421,7 +1429,7 @@ async function openVideoPlayer(vidId){
       return;
     }
   }
-  lightboxMedia = { type:"video", src:playUrl, poster:item.img || "" };
+  lightboxMedia = { type:"video", src:playUrl, poster:item.img || "", id:vidId, pick:!!(opts && opts.pick), note:(opts && opts.note) || "" };
   render();
 }
 
@@ -1488,28 +1496,106 @@ async function initCropPreview(){
   renderCropCanvas(cv, 320);
 }
 
-/* 카테고리 추가/수정 바텀시트 */
+/* 사진 자르기 시트를 카테고리 외에 배경/메모 사진에도 그대로 재사용 (sheet.kind: 없음=카테고리, "bg"=배경, "photo"=메모 사진) */
+function syncSheetFields(){
+  const a = $("#fn"), b = $("#fdesc");
+  if(a) sheet.n = a.value;
+  if(b) sheet.desc = b.value;
+}
+function nearestRatio(w, h){
+  const a = Math.log(w / h);
+  let best = RATIOS[0];
+  for(const x of RATIOS){ if(Math.abs(Math.log(x.num) - a) < Math.abs(Math.log(best.num) - a)) best = x; }
+  return best.val;
+}
+const mediaOutW = (maxSide, r) => r >= 1 ? maxSide : Math.round(maxSide * r);
+
+let photoQueue = [];
+async function openNextPhotoSheet(){
+  const next = photoQueue.shift();
+  if(!next){ render(); return; }
+  try{
+    const { img, r } = await shrink(next.file, 1200);
+    cropLoadedImg = null;
+    sheet = { kind:"photo", rawImg:img, img:"", ratio:nearestRatio(1, r), crop:{ rot:0, zoom:1, ox:0, oy:0 }, memo:next.memo, day:next.day, idx:next.idx, total:next.total };
+    render();
+  }catch(err){
+    toast("사진을 불러오지 못했습니다");
+    openNextPhotoSheet();
+  }
+}
+function finishMediaSheet(){
+  const s = sheet, kind = s.kind;
+  let out = "";
+  if(s.rawImg && cropLoadedImg){
+    const cv = document.createElement("canvas");
+    clampCrop();
+    renderCropCanvas(cv, mediaOutW(kind === "bg" ? 1100 : 800, ratioNum(s.ratio)));
+    out = cv.toDataURL("image/jpeg", kind === "bg" ? 0.8 : 0.78);
+  } else if(s.rawImg){
+    out = s.img || s.rawImg;
+  }
+  if(kind === "bg" && s.mode === "color"){
+    state.bgColor = /^#[0-9a-fA-F]{6}$/.test(s.color || "") ? s.color : "#fde2e4";
+    state.bg = ""; state.bgRaw = ""; delete state.bgRatio; delete state.bgCrop;
+    sheet = null; cropLoadedImg = null;
+    persist(); applyBg();
+    toast("배경 색상이 적용되었습니다");
+  } else if(kind === "bg"){
+    state.bgColor = "";
+    if(s.rawImg){ state.bg = out; state.bgRaw = s.rawImg; state.bgRatio = s.ratio; state.bgCrop = { ...s.crop }; }
+    else { state.bg = ""; state.bgRaw = ""; delete state.bgRatio; delete state.bgCrop; }
+    sheet = null; cropLoadedImg = null;
+    persist(); applyBg();
+    toast(s.rawImg ? "배경 이미지가 적용되었습니다" : "배경 이미지를 제거했습니다");
+  } else {
+    save(uid(), { kind:"p", m:s.memo, d:s.day, img:out, r:+(1 / ratioNum(s.ratio)).toFixed(3), u:Date.now() });
+    sheet = null; cropLoadedImg = null;
+    if(photoQueue.length) openNextPhotoSheet();
+  }
+}
+
+let posterQueue = [], posterTotal = 0;
+function openNextPoster(){
+  const id = posterQueue.shift();
+  if(!id) return;
+  const n = posterTotal - posterQueue.length;
+  openVideoPlayer(id, { pick:true, note: posterTotal > 1 ? `(${n}/${posterTotal})` : "" });
+}
+
+/* 카테고리 추가/수정 바텀시트 (배경·메모 사진도 같은 화면을 사용) */
 function sheetHtml(){
   const s = sheet;
+  const media = s.kind === "bg" || s.kind === "photo";
+  const title = s.kind === "bg" ? "배경 변경"
+    : s.kind === "photo" ? `사진 크기 조절${s.total > 1 ? ` (${s.idx}/${s.total})` : ""}`
+    : (s.id ? "카테고리 수정" : "카테고리 추가");
+  const colorMode = s.kind === "bg" && s.mode === "color";
+  const PASTELS = ["#FDE2E4", "#FFE8D6", "#FFF3C4", "#E4F1D3", "#D6F0E4", "#D9ECF7", "#DDE0F8", "#EADCF4", "#F6E1EC", "#EFEBE4", "#F5F5F7", "#FFFFFF"];
+  const modeBlock = s.kind !== "bg" ? "" : `<div><label>배경 종류</label><div class="crop-tools"><button type="button" data-bgmode="image" class="${colorMode ? "" : "active"}">사진</button><button type="button" data-bgmode="color" class="${colorMode ? "active" : ""}">단색</button></div></div>`;
+  const colorBlock = !colorMode ? "" : `<div><label>배경 색상</label><div class="crop-tools">${PASTELS.map(c => `<button type="button" class="swatch ${(s.color || "").toLowerCase() === c.toLowerCase() ? "active" : ""}" data-bgcolor="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div><div style="display:flex;align-items:center;gap:10px;margin-top:10px"><input type="color" id="bgColorInput" value="${s.color || "#fde2e4"}" style="width:56px;height:36px;padding:2px;border:1px solid var(--line);border-radius:8px;background:none"><span id="bgColorHex" style="font-size:12px;color:var(--muted)">${(s.color || "#fde2e4").toUpperCase()} · 직접 고르기</span></div><small id="bgColorWarn" style="display:block;margin-top:6px;font-size:11px;color:var(--muted)"></small></div>`;
+  const ratioLabel = media ? "비율 크기" : "썸네일 비율 크기";
+  const coverLabel = s.kind === "bg" ? "배경 사진 (회전 · 자르기)" : (s.kind === "photo" ? "사진 (회전 · 자르기)" : "커버 사진 (회전 · 자르기)");
   return `<div class="sh" data-close>
     <div>
-      <h3>${s.id ? "카테고리 수정" : "카테고리 추가"}</h3>
-      <div><label>카테고리 이름</label><input type="text" id="fn" maxlength="40" placeholder="예: Mood & Art" value="${esc(s.n)}"></div>
-      <div><label>짧은 설명 (선택)</label><input type="text" id="fdesc" maxlength="60" placeholder="이 서랍에 담을 취향" value="${esc(s.desc || "")}"></div>
-      <div>
-        <label>썸네일 비율 크기</label>
+      <h3>${title}</h3>
+      ${media ? "" : `<div><label>카테고리 이름</label><input type="text" id="fn" maxlength="40" placeholder="예: Mood & Art" value="${esc(s.n)}"></div>
+      <div><label>짧은 설명 (선택)</label><input type="text" id="fdesc" maxlength="60" placeholder="이 서랍에 담을 취향" value="${esc(s.desc || "")}"></div>`}
+      ${modeBlock}${colorBlock}
+      <div ${colorMode ? "hidden" : ""}>
+        <label>${ratioLabel}</label>
         <div class="crop-tools">
           ${RATIOS.map(rt => `<button type="button" data-setratio="${rt.val}" class="${(s.ratio || "1/1") === rt.val ? "active" : ""}">${rt.label}</button>`).join("")}
         </div>
       </div>
-      <div>
-        <label>커버 사진 (회전 · 자르기)</label>
-        <div class="btns">
+      <div ${colorMode ? "hidden" : ""}>
+        <label>${coverLabel}</label>
+        ${s.kind === "photo" ? "" : `<div class="btns">
           <button type="button" data-pick>${s.rawImg ? "다른 사진 선택" : "사진 선택"}</button>
           ${s.rawImg ? `<button type="button" data-noimg>사진 제거</button>` : ""}
         </div>
-        <input type="file" id="fi" accept="image/*" hidden>
-        ${s.rawImg ? `<div class="crop-box" style="margin-top:10px">
+        <input type="file" id="fi" accept="image/*" hidden>`}
+        ${s.rawImg && !colorMode ? `<div class="crop-box" style="margin-top:10px">
           <canvas id="cropCanvas"></canvas>
           <div class="crop-tools">
             <button type="button" data-rot="-90">↺ 왼쪽 90°</button>
@@ -1524,13 +1610,13 @@ function sheetHtml(){
           <small style="font-size:11px;color:var(--muted)">사진을 드래그해 위치를 맞추고 비율과 회전을 조절하세요</small>
         </div>` : ""}
       </div>
-      <button type="button" class="tg" data-shetpub>
+      ${media ? "" : `<button type="button" class="tg" data-shetpub>
         <span>프로필 전시 공개</span>
         <i class="${s.public !== false ? "on" : ""}"></i>
-      </button>
+      </button>`}
       <div class="btns">
         ${s.id ? `<button type="button" class="r" data-delf>삭제</button>` : ""}
-        <button type="button" data-close>취소</button>
+        <button type="button" data-close>${s.kind === "photo" && s.total > 1 ? "건너뛰기" : "취소"}</button>
         <button type="button" class="p" data-ok>저장</button>
       </div>
     </div>
@@ -1651,7 +1737,7 @@ function paHtml(){
   const delLabel = isVid ? "영상 삭제" : (isYt ? "유튜브 링크 삭제" : "사진 삭제");
   return `<div class="sh" data-cno>
     <div>
-      ${isVid ? `<div class="btns"><button class="p" data-playv="${pa}">▶ 영상 재생</button></div>`
+      ${isVid ? `<div class="btns"><button class="p" data-playv="${pa}">▶ 영상 재생</button></div><div class="btns"><button data-pickposter="${pa}">🖼 썸네일 장면 고르기</button></div>`
         : isYt ? `<div class="btns"><a class="p" href="${esc(media.url)}" target="_blank" rel="noopener noreferrer">↗ YouTube 열기</a></div>`
         : `<div class="btns"><button data-lb="${media ? media.img : ""}">사진 크게 보기</button></div>`}
       <div class="btns"><button data-thumb>${items[view.id].type === "cal" ? "카드 " : ""}대표 썸네일${cur ? " 해제" : "로 설정"}</button></div>
@@ -2007,7 +2093,7 @@ document.addEventListener("click", async e => {
   if(noClick){ noClick = false; return; }
   if(e.target.closest("a.ytlink")) return;
 
-  const t = e.target.closest("[data-togglemode],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],.sh");
+  const t = e.target.closest("[data-togglemode],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],.sh");
   if(!t) return;
   const d = t.dataset;
 
@@ -2058,27 +2144,27 @@ document.addEventListener("click", async e => {
     }
   }
   else if(d.setratio){
-    sheet.n = $("#fn").value; sheet.desc = $("#fdesc").value;
+    syncSheetFields();
     sheet.ratio = d.setratio;
   }
   else if(d.rot){
-    sheet.n = $("#fn").value; sheet.desc = $("#fdesc").value;
+    syncSheetFields();
     sheet.crop.rot = (sheet.crop.rot + Number(d.rot) + 360) % 360;
   }
   else if(d.resetcrop !== undefined){
-    sheet.n = $("#fn").value; sheet.desc = $("#fdesc").value;
+    syncSheetFields();
     sheet.crop.zoom = 1; sheet.crop.ox = 0; sheet.crop.oy = 0;
   }
   else if(d.shetpub !== undefined){
-    sheet.n = $("#fn").value; sheet.desc = $("#fdesc").value;
+    syncSheetFields();
     sheet.public = !(sheet.public !== false);
   }
   else if(d.pick !== undefined){
-    sheet.n = $("#fn").value; sheet.desc = $("#fdesc").value;
+    syncSheetFields();
     $("#fi").click(); return;
   }
   else if(d.noimg !== undefined){
-    sheet.n = $("#fn").value; sheet.desc = $("#fdesc").value;
+    syncSheetFields();
     sheet.rawImg = ""; sheet.img = ""; cropLoadedImg = null;
   }
   else if(d.delf !== undefined){
@@ -2090,7 +2176,12 @@ document.addEventListener("click", async e => {
   }
   else if(d.close !== undefined){
     if(t.classList.contains("sh") && e.target !== t) return;
+    const wasPhoto = sheet && sheet.kind === "photo";
     sheet = null; cropLoadedImg = null;
+    if(wasPhoto && photoQueue.length) openNextPhotoSheet();
+  }
+  else if(d.ok !== undefined && sheet && sheet.kind){
+    finishMediaSheet();
   }
   else if(d.ok !== undefined){
     const n = $("#fn").value.trim() || "새 카테고리";
@@ -2243,6 +2334,11 @@ document.addEventListener("click", async e => {
     pa = null;
   }
   else if(d.pa) pa = d.pa;
+  else if(d.pickposter){
+    pa = null;
+    await openVideoPlayer(d.pickposter, { pick:true });
+    return;
+  }
   else if(d.playv){
     const vidId = d.playv;
     pa = null;
@@ -2253,9 +2349,33 @@ document.addEventListener("click", async e => {
     pa = null;
     lightboxMedia = { type:"image", src:d.lb };
   }
+  else if(d.setposter !== undefined){
+    const vEl = document.querySelector(".lightbox video"), it = lightboxMedia && items[lightboxMedia.id];
+    if(!vEl || !it){ return; }
+    try{
+      const vw = vEl.videoWidth, vh = vEl.videoHeight;
+      if(!vw || !vh) throw new Error("no frame");
+      const k = Math.min(1, 640 / Math.max(vw, vh));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(vw * k)); c.height = Math.max(1, Math.round(vh * k));
+      c.getContext("2d").drawImage(vEl, 0, 0, c.width, c.height);
+      const px = c.getContext("2d").getImageData(0, 0, Math.min(8, c.width), Math.min(8, c.height)).data;
+      let seen = false; for(let i = 3; i < px.length; i += 4){ if(px[i] > 0){ seen = true; break; } }
+      if(!seen) throw new Error("blank");
+      it.img = c.toDataURL("image/jpeg", 0.76);
+      it.r = +(c.height / c.width).toFixed(3);
+      persist();
+      lightboxMedia.poster = it.img;
+      toast("이 장면을 썸네일로 설정했어요");
+    }catch(err){
+      toast("이 장면을 가져오지 못했어요. 영상을 재생한 상태에서 다시 눌러 보세요");
+    }
+    return;
+  }
   else if(d.closelb !== undefined){
     if(t.classList.contains("lightbox") && e.target.tagName === "VIDEO") return;
     lightboxMedia = null;
+    if(posterQueue.length) openNextPoster();
   }
   else if(d.thumb !== undefined){
     const m = items[view.id], cur = thumbKey(view.id, m) === pa;
@@ -2272,7 +2392,10 @@ document.addEventListener("click", async e => {
     flushEditor();
     selDay = d.day;
   }
-  else if(d.bgbtn !== undefined){ $("#bgFile").click(); return; }
+  else if(d.bgbtn !== undefined){
+    cropLoadedImg = null;
+    sheet = { kind:"bg", mode:(state.bgColor && !state.bg) ? "color" : "image", color:state.bgColor || "#fde2e4", rawImg:state.bgRaw || state.bg || "", img:state.bg || "", ratio:state.bgRatio || "9/16", crop:state.bgCrop ? { ...state.bgCrop } : { rot:0, zoom:1, ox:0, oy:0 } };
+  }
   else if(d.export !== undefined){
     flushEditor();
     (async () => {
@@ -2320,8 +2443,8 @@ document.addEventListener("click", async e => {
 /* 파일 선택 및 입력 이벤트 */
 document.addEventListener("change", async e => {
   if(e.target.id === "fi" && e.target.files[0]){
-    sheet.n = $("#fn").value; sheet.desc = $("#fdesc").value;
-    const { img } = await shrink(e.target.files[0], 960);
+    syncSheetFields();
+    const { img } = await shrink(e.target.files[0], sheet.kind === "bg" ? 1280 : 960);
     sheet.rawImg = img;
     sheet.crop = { rot:0, zoom:1, ox:0, oy:0 };
     cropLoadedImg = null;
@@ -2329,25 +2452,26 @@ document.addEventListener("change", async e => {
   }
   else if(e.target.classList.contains("pi") && e.target.files.length){
     flushEditor();
-    for(const f of [...e.target.files]){
-      const shrunk = await shrink(f, 800);
-      save(uid(), { kind:"p", m:view.id, d:e.target.dataset.pd ?? (selDay || ""), ...shrunk, u:Date.now() });
-    }
+    const pdDay = e.target.dataset.pd ?? (selDay || "");
+    const picked = [...e.target.files];
     e.target.value = "";
-    render();
+    photoQueue = picked.map((f, i) => ({ file:f, memo:view.id, day:pdDay, idx:i + 1, total:picked.length }));
+    await openNextPhotoSheet();
   }
   else if(e.target.classList.contains("vi") && e.target.files.length){
     flushEditor();
     const dayVal = e.target.dataset.vd ?? (selDay || "");
     const files = [...e.target.files];
     e.target.value = "";
-    let added = 0;
+    let added = 0, fb = 0;
+    const newIds = [];
     for(const f of files){
       try{
         const vidId = uid();
         const blobUrl = URL.createObjectURL(f);
         videoUrlCache.set(vidId, blobUrl);
         const meta = await extractVideoMeta(blobUrl, 640);
+        if(meta.fallback) fb++;
         idbPutRecord("videos", vidId, f);
         save(vidId, {
           kind:"v",
@@ -2359,13 +2483,14 @@ document.addEventListener("change", async e => {
           tempUrl:blobUrl,
           u:Date.now()
         });
-        added++;
+        added++; newIds.push(vidId);
       }catch(err){
         toast("영상을 불러오는 중 오류가 발생했습니다");
       }
     }
-    if(added) toast(`영상 ${added}개가 추가되었습니다`);
+    if(added) toast(`영상 ${added}개가 추가되었습니다` + (fb ? " · 썸네일을 자동으로 만들지 못했어요. 영상을 재생해 원하는 장면에서 '이 장면을 썸네일로'를 눌러 주세요" : ""));
     render();
+    if(newIds.length){ posterQueue = newIds.slice(); posterTotal = newIds.length; openNextPoster(); }
   }
   else if(e.target.id === "bgFile" && e.target.files[0]){
     const { img } = await shrink(e.target.files[0], 960);
@@ -2532,7 +2657,7 @@ function cleanItem(v) {
   return null;
 }
 function cleanState(st) {
-  const out = { title: clip(st && st.title, 200), subtitle: clip(st && st.subtitle, 500), bg: safeImg(st && st.bg), items: {} };
+  const out = { title: clip(st && st.title, 200), subtitle: clip(st && st.subtitle, 500), bg: safeImg(st && st.bg), bgColor: /^#[0-9a-fA-F]{6}$/.test((st && st.bgColor) || '') ? st.bgColor : '', items: {} };
   const src = (st && st.items && typeof st.items === 'object') ? st.items : {};
   for (const [id, v] of Object.entries(src)) {
     if (!SAFE_ID.test(id)) continue;
@@ -2553,7 +2678,7 @@ function publicState() {
     else if (v.kind === 'm' && pubMemos.has(id)) pubItems[id] = v;
     else if ((v.kind === 'p' || v.kind === 'yt') && pubMemos.has(v.m)) pubItems[id] = v;
   }
-  return cleanState({ title: state.title, subtitle: state.subtitle, bg: state.bg, items: pubItems });
+  return cleanState({ title: state.title, subtitle: state.subtitle, bg: state.bg, bgColor: state.bgColor, items: pubItems });
 }
 
 /* ---------- 서버 호출 ---------- */
@@ -2592,7 +2717,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- 방문자(읽기 전용) 방어: 편집 동작이 어떤 경로로든 실행되지 않도록 차단 ---------- */
-const MUTATING = '[data-newf],[data-editf],[data-delcat],[data-togglecatpub],[data-catmenu],[data-newm],[data-delm],[data-delp],[data-delf],[data-addyt],[data-ytok],[data-ytdel],[data-bgbtn],[data-import],[data-reset],[data-chk],[data-ck],[data-opt],[data-pa],[data-thumb],[data-dthumb],[data-tg],[data-tgpub],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-noimg]';
+const MUTATING = '[data-newf],[data-editf],[data-delcat],[data-togglecatpub],[data-catmenu],[data-newm],[data-delm],[data-delp],[data-delf],[data-addyt],[data-ytok],[data-ytdel],[data-bgbtn],[data-import],[data-reset],[data-chk],[data-ck],[data-opt],[data-pa],[data-thumb],[data-dthumb],[data-tg],[data-tgpub],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-noimg],[data-setposter],[data-pickposter]';
 document.addEventListener('click', e => {
   if (visitor && e.target.closest && e.target.closest(MUTATING) && !e.target.closest('#authGate')) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
@@ -2844,6 +2969,24 @@ byId('openSlugBtn').onclick = () => {
   location.href = location.pathname + '?archive=' + encodeURIComponent(s);
 };
 byId('openSlug').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); byId('openSlugBtn').click(); } });
+
+/* 배경 시트: 사진/단색 전환, 파스텔 색 선택, 컬러피커 */
+function bgLuma(hex){ const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
+function bgColorNote(hex){ const w = byId('bgColorWarn'); if (w) w.textContent = bgLuma(hex) < 0.45 ? '어두운 색은 글자가 잘 안 보일 수 있어요. 밝은 색을 권장합니다.' : ''; }
+document.addEventListener('click', e => {
+  if (!sheet || sheet.kind !== 'bg') return;
+  const m = e.target.closest && e.target.closest('[data-bgmode]');
+  const c = e.target.closest && e.target.closest('[data-bgcolor]');
+  if (m) { sheet.mode = m.dataset.bgmode; render(); }
+  else if (c) { sheet.color = c.dataset.bgcolor; sheet.mode = 'color'; render(); }
+});
+document.addEventListener('input', e => {
+  if (e.target.id !== 'bgColorInput' || !sheet || sheet.kind !== 'bg') return;
+  sheet.color = e.target.value; sheet.mode = 'color';
+  const h = byId('bgColorHex'); if (h) h.textContent = e.target.value.toUpperCase() + ' · 직접 고르기';
+  document.querySelectorAll('.swatch.active').forEach(x => x.classList.remove('active'));
+  bgColorNote(e.target.value);
+});
 
 /* 확대 보기(영상/사진)가 열려 있는 동안 상단 계정 바를 숨겨 닫기(×) 버튼이 가려지지 않게 함 */
 const renderBase = render;
