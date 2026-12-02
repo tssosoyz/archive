@@ -299,7 +299,11 @@ body.visitor .mode-pill{pointer-events:none}
 
 /* 미니 캘린더 */
 .mc{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;gap:2px;margin-top:6px}
-.mc div{padding:3px 0;position:relative;border-radius:6px}
+.mc div{padding:3px 0;position:relative;border-radius:6px;transition:transform .14s ease,background-color .14s ease,box-shadow .14s ease}
+.mc [data-miniday]{cursor:pointer}
+.mc [data-miniday]:hover{background:rgba(17,17,17,.08)}
+.mc [data-miniday]:active{transform:scale(.88);background:var(--ink);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.22)}
+.mc .pd[data-miniday]:active{transform:scale(.88);box-shadow:inset 0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.35)}
 .mc .td{background:var(--ink);color:#fff;font-weight:600}
 .mc .hs::after{content:"";position:absolute;bottom:1px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--blue)}
 .mc .td.hs::after{background:#fff}
@@ -319,10 +323,12 @@ body.visitor .mode-pill{pointer-events:none}
 .ck{width:22px;height:22px;border-radius:50%;border:1.8px solid #bbb;margin-top:5px;flex:none;color:#fff;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center}
 .ck.on{background:var(--ink);border-color:var(--ink)}
 
-.ph{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
-.m .ph{grid-template-columns:repeat(2,1fr)}
-.m.w .ph{grid-template-columns:repeat(3,1fr)}
-.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block;cursor:pointer;background:#18181b}
+.ph{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.ph.single{grid-template-columns:1fr}
+.ph.single img{aspect-ratio:auto;max-height:420px}
+.m .ph{grid-template-columns:repeat(2,1fr);gap:6px}
+.m.w .ph{grid-template-columns:repeat(3,1fr);gap:6px}
+.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block;cursor:pointer;background:#18181b}
 .pw{position:relative}
 .st{position:absolute;top:5px;left:7px;color:#ffd60a;text-shadow:0 1px 3px rgba(0,0,0,.8);font-size:13px;pointer-events:none}
 .vbadge{position:absolute;right:6px;bottom:6px;background:rgba(17,17,17,.82);color:#fff;font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;display:inline-flex;align-items:center;gap:3px;pointer-events:none;backdrop-filter:blur(4px)}
@@ -476,13 +482,17 @@ body.visitor .mode-pill{pointer-events:none}
 .empty-msg{padding:44px 16px;text-align:center;color:var(--muted);font-size:14px}
 
 /* 사진 및 영상 라이트박스 */
-.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
-.lightbox img,.lightbox video{max-width:100%;max-height:88dvh;border-radius:10px;object-fit:contain;background:#000}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:64px 16px calc(84px + env(safe-area-inset-bottom,0px))}
+.lightbox img,.lightbox video{max-width:100%;max-height:76dvh;border-radius:12px;object-fit:contain;background:#000}
 .swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);padding:0}
 .swatch.active{border-color:var(--ink);box-shadow:0 0 0 2px #fff inset}
 .lightbox .poster-hint{position:absolute;left:16px;right:70px;top:calc(60px + env(safe-area-inset-top,0px));color:rgba(255,255,255,.88);font-size:12px;line-height:1.55;pointer-events:none}
 .lightbox button.poster-btn{top:calc(16px + env(safe-area-inset-top,0px));left:16px;right:auto;width:auto;height:auto;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;background:rgba(255,255,255,.92);color:#111}
-.lightbox button{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:22px;z-index:2}
+.lightbox > button[data-closelb]{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:22px;z-index:2}
+.lb-bar{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:16px;right:16px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;z-index:3}
+.lb-bar button,.lb-bar a{padding:10px 15px;border-radius:999px;background:rgba(255,255,255,.92);color:#111;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.lb-bar button.active{background:#ffd60a;color:#111}
+.lb-bar button.danger{background:rgba(217,56,58,.92);color:#fff}
 
 /* Account strip + auth gate (하단 툴바와 겹치지 않도록 상단 일반 흐름에 배치) */
 [hidden]{display:none!important}
@@ -1148,12 +1158,27 @@ function render(){
   if(op && view.n === "memo") a.insertAdjacentHTML("beforeend", opHtml());
   if(cf) a.insertAdjacentHTML("beforeend", cfHtml());
   if(lightboxMedia){
+    const lbItem = lightboxMedia.id ? items[lightboxMedia.id] : null;
     const inner = lightboxMedia.type === "video"
       ? `<video src="${lightboxMedia.src}" poster="${lightboxMedia.poster || ""}" controls ${lightboxMedia.pick ? "" : "autoplay"} playsinline></video>`
       : `<img src="${lightboxMedia.src}" alt="">`;
     const posterBtn = (lightboxMedia.type === "video" && lightboxMedia.id && !visitor) ? `<button type="button" class="poster-btn" data-setposter>이 장면을 썸네일로</button>` : "";
     const posterHint = lightboxMedia.pick ? `<div class="poster-hint">영상을 움직여 원하는 장면에서 멈추고 '이 장면을 썸네일로'를 누르세요 ${esc(lightboxMedia.note || "")}<br>다 골랐으면 ×를 눌러 닫으세요</div>` : "";
-    a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}<button data-closelb>×</button>${posterBtn}${posterHint}</div>`);
+    let lbActions = "";
+    if(lbItem && view.n === "memo" && !isExhibit() && !visitor){
+      const curMemo = items[view.id];
+      const isThumb = thumbKey(view.id, curMemo) === lightboxMedia.id;
+      const isCal = curMemo && curMemo.type === "cal";
+      const isDayThumb = isCal && lbItem.d && dayThumbKey(view.id, curMemo, lbItem.d) === lightboxMedia.id;
+      lbActions = `<div class="lb-bar">
+        ${lbItem.kind === "v" ? `<button type="button" data-pickposter="${lightboxMedia.id}">썸네일 장면 고르기</button>` : ""}
+        ${lbItem.kind === "yt" ? `<a href="${esc(lbItem.url)}" target="_blank" rel="noopener noreferrer">↗ YouTube 열기</a>` : ""}
+        <button type="button" class="${isThumb ? "active" : ""}" data-lbthumb="${lightboxMedia.id}">${isCal ? "카드 " : ""}대표 썸네일${isThumb ? " 해제" : " 지정"}</button>
+        ${isCal && lbItem.d ? `<button type="button" class="${isDayThumb ? "active" : ""}" data-lbdthumb="${lightboxMedia.id}">이 날짜 칸 사진${isDayThumb ? " ✓" : ""}</button>` : ""}
+        <button type="button" class="danger" data-lbdel="${lightboxMedia.id}">삭제</button>
+      </div>`;
+    }
+    a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}<button data-closelb>×</button>${posterBtn}${posterHint}${lbActions}</div>`);
   }
 
   if(view.n === "home") layoutCatGrid();
@@ -2065,10 +2090,10 @@ function photos(id, d){
   const ps = Object.entries(items).filter(([,v]) => isMedia(v) && v.m === id && v.d === d).sort((a,b) => a[1].u - b[1].u);
   const editable = !isExhibit();
   if(!ps.length && !editable) return "";
-  return `<div class="ph">${ps.map(([k, v]) => {
+  return `<div class="ph${ps.length === 1 ? " single" : ""}">${ps.map(([k, v]) => {
     const isVid = v.kind === "v";
     const isYt = v.kind === "yt";
-    const tapAttr = editable ? `data-pa="${k}"` : (isVid ? `data-playv="${k}"` : (isYt ? "" : `data-lb="${v.img}"`));
+    const tapAttr = isVid ? `data-playv="${k}"` : `data-lb="${v.img}" data-lbid="${k}"`;
     const imgEl = `<img src="${v.img}" ${tapAttr} onerror="this.onerror=null;this.src='https://placehold.co/480x360/18181b/ffffff?text=YouTube';">`;
     return `<div class="pw">
       ${!editable && isYt ? `<a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" style="display:block">${imgEl}</a>` : imgEl}
@@ -2090,7 +2115,7 @@ function mini(id, m){
   let g = ["일","월","화","수","목","금","토"].map(x => `<div class="wd" style="color:var(--muted)">${x}</div>`).join("") + "<div></div>".repeat(f);
   for(let d = 1; d <= L; d++){
     const kk = key(y,mo,d), dk = m.dP !== false ? dayImg(id, m, kk) : null;
-    g += `<div class="${d === n.getDate() ? "td" : ""} ${ds.has(kk) ? "hs" : ""} ${dk ? "pd" : ""}"${dk ? ` style="background-image:url(${dk})"` : ""}>${d}</div>`;
+    g += `<div data-miniday="${kk}" data-minimemo="${id}" class="${d === n.getDate() ? "td" : ""} ${ds.has(kk) ? "hs" : ""} ${dk ? "pd" : ""}"${dk ? ` style="background-image:url(${dk})"` : ""}>${d}</div>`;
   }
   const hasTopThumbnail = !m.hP && !!thumbKey(id, m);
   const dayPhotoLayout = hasTopThumbnail ? "compact-days" : "square-days";
@@ -2105,7 +2130,7 @@ document.addEventListener("click", async e => {
   if(noClick){ noClick = false; return; }
   if(e.target.closest("a.ytlink")) return;
 
-  const t = e.target.closest("[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],.sh");
+  const t = e.target.closest("[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],.sh");
   if(!t) return;
   const d = t.dataset;
 
@@ -2290,6 +2315,16 @@ document.addEventListener("click", async e => {
     view = { n:"memo", id, f:folderId };
     selDay = null;
   }
+  else if(d.miniday){
+    const memoId = d.minimemo;
+    const memoObj = items[memoId];
+    const parts = d.miniday.split("-");
+    if(parts.length === 3){
+      cm = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+    }
+    view = { n:"memo", id:memoId, f:(memoObj && memoObj.f) || view.id };
+    selDay = d.miniday;
+  }
   else if(d.memo){
     const memoId = d.memo;
     const memoObj = items[memoId];
@@ -2365,7 +2400,23 @@ document.addEventListener("click", async e => {
   }
   else if(d.lb){
     pa = null;
-    lightboxMedia = { type:"image", src:d.lb };
+    lightboxMedia = { type:"image", src:d.lb, id:d.lbid || null };
+  }
+  else if(d.lbthumb){
+    const m = items[view.id], pid = d.lbthumb, cur = thumbKey(view.id, m) === pid;
+    if(m){ m.thumb = cur ? "none" : pid; persist(); }
+    toast(cur ? "대표 썸네일을 해제했습니다" : "대표 썸네일로 설정했습니다");
+  }
+  else if(d.lbdthumb){
+    const m = items[view.id], pid = d.lbdthumb, ph = items[pid];
+    if(m && ph && ph.d){ m.dt = { ...(m.dt || {}), [ph.d]:pid }; persist(); toast("이 날짜 칸 사진으로 설정했습니다"); }
+  }
+  else if(d.lbdel){
+    const pid = d.lbdel;
+    const item = items[pid];
+    const msg = item && item.kind === "v" ? "이 영상을 삭제할까요?"
+      : (item && item.kind === "yt" ? "이 유튜브 링크를 삭제할까요?" : "이 사진을 삭제할까요?");
+    cf = { m:msg, fn:() => { del(pid); lightboxMedia = null; } };
   }
   else if(d.setposter !== undefined){
     const vEl = document.querySelector(".lightbox video"), it = lightboxMedia && items[lightboxMedia.id];
@@ -2391,7 +2442,7 @@ document.addEventListener("click", async e => {
     return;
   }
   else if(d.closelb !== undefined){
-    if(t.classList.contains("lightbox") && e.target.tagName === "VIDEO") return;
+    if(t.classList.contains("lightbox") && (e.target.tagName === "VIDEO" || e.target.closest(".lb-bar"))) return;
     lightboxMedia = null;
     if(posterQueue.length) openNextPoster();
   }
@@ -2735,7 +2786,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- 방문자(읽기 전용) 방어: 편집 동작이 어떤 경로로든 실행되지 않도록 차단 ---------- */
-const MUTATING = '[data-newf],[data-editf],[data-delcat],[data-togglecatpub],[data-catmenu],[data-newm],[data-delm],[data-delp],[data-delf],[data-addyt],[data-ytok],[data-ytdel],[data-bgbtn],[data-import],[data-reset],[data-chk],[data-ck],[data-opt],[data-pa],[data-thumb],[data-dthumb],[data-tg],[data-tgpub],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-noimg],[data-setposter],[data-pickposter]';
+const MUTATING = '[data-newf],[data-editf],[data-delcat],[data-togglecatpub],[data-catmenu],[data-newm],[data-delm],[data-delp],[data-delf],[data-addyt],[data-ytok],[data-ytdel],[data-bgbtn],[data-import],[data-reset],[data-chk],[data-ck],[data-opt],[data-pa],[data-thumb],[data-dthumb],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-tg],[data-tgpub],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-noimg],[data-setposter],[data-pickposter]';
 document.addEventListener('click', e => {
   if (visitor && e.target.closest && e.target.closest(MUTATING) && !e.target.closest('#authGate')) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
