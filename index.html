@@ -330,9 +330,16 @@ body.visitor .mode-pill{pointer-events:none}
 .m.w .ph{grid-template-columns:repeat(3,1fr);gap:6px}
 .ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block;cursor:pointer;background:#18181b}
 .pw{position:relative}
-.st{position:absolute;top:5px;left:7px;color:#ffd60a;text-shadow:0 1px 3px rgba(0,0,0,.8);font-size:13px;pointer-events:none}
-.vbadge{position:absolute;right:6px;bottom:6px;background:rgba(17,17,17,.82);color:#fff;font-size:10px;font-weight:600;padding:2px 7px;border-radius:999px;display:inline-flex;align-items:center;gap:3px;pointer-events:none;backdrop-filter:blur(4px)}
-.ytlink{position:absolute;left:6px;right:6px;bottom:6px;background:rgba(17,17,17,.86);color:#fff;font-size:10px;font-weight:600;padding:4px 7px;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:3px;text-decoration:none;backdrop-filter:blur(6px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.pw-btn{position:absolute;z-index:2;width:30px;height:30px;border-radius:50%;background:rgba(17,17,17,.62);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 6px rgba(0,0,0,.28);transition:transform .12s ease,background .15s ease;padding:0}
+.pw-btn:active{transform:scale(.88)}
+.pw-star{top:8px;left:8px;color:rgba(255,255,255,.72)}
+.pw-star.on{background:rgba(17,17,17,.82);color:#ffd60a}
+.pw-cal{top:8px;right:8px;font-size:15px;opacity:.75}
+.pw-cal.on{background:rgba(17,17,17,.85);opacity:1;box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 2px 6px rgba(0,0,0,.3)}
+.pw-del{bottom:8px;right:8px;font-size:16px;font-weight:600;background:rgba(17,17,17,.68);color:#fff}
+.pw-del:active{background:var(--danger)}
+.vbadge{position:absolute;left:8px;bottom:8px;background:rgba(17,17,17,.82);color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:3px;pointer-events:none;backdrop-filter:blur(4px)}
+.ytlink{position:absolute;left:8px;right:44px;bottom:8px;background:rgba(17,17,17,.86);color:#fff;font-size:10.5px;font-weight:600;padding:5px 8px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:3px;text-decoration:none;backdrop-filter:blur(6px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .ytlink:active{background:#ff0033}
 .ytdot{color:#ff2d55;font-size:9px;flex-shrink:0}
 .media-actions{display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap}
@@ -2009,7 +2016,7 @@ function blocksHtml(m){
   return `<div id="bl">${bs.map((b, i) => `<div class="bk${b.t === "c" && b.d ? " dd" : ""}">
     ${b.t === "c" ? `<button class="ck${b.d ? " on" : ""}" data-ck="${i}">${b.d ? "✓" : ""}</button>` : ""}
     <textarea rows="1" data-bi="${i}" placeholder="${bs.length === 1 ? "내용을 입력하세요" : ""}">${esc(b.x)}</textarea>
-  </div>`).join("")}</div><div data-fill style="min-height:24vh"></div>`;
+  </div>`).join("")}</div>`;
 }
 
 const grow = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
@@ -2085,7 +2092,8 @@ function daySet(id, m){
 }
 function photos(id, d){
   const mm = items[id];
-  const dtk = mm && mm.type === "cal" && mm.dP !== false ? dayThumbKey(id, mm, d) : null;
+  const isCal = mm && mm.type === "cal";
+  const dtk = isCal ? dayThumbKey(id, mm, d) : null;
   const tk = thumbKey(id, items[id]);
   const ps = Object.entries(items).filter(([,v]) => isMedia(v) && v.m === id && v.d === d).sort((a,b) => a[1].u - b[1].u);
   const editable = !isExhibit();
@@ -2095,10 +2103,13 @@ function photos(id, d){
     const isYt = v.kind === "yt";
     const tapAttr = isVid ? `data-playv="${k}"` : `data-lb="${v.img}" data-lbid="${k}"`;
     const imgEl = `<img src="${v.img}" ${tapAttr} onerror="this.onerror=null;this.src='https://placehold.co/480x360/18181b/ffffff?text=YouTube';">`;
+    const isThumb = k === tk;
+    const isDayThumb = isCal && dtk === k;
     return `<div class="pw">
       ${!editable && isYt ? `<a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" style="display:block">${imgEl}</a>` : imgEl}
-      ${editable && dtk === k ? '<span class="st" style="left:auto;right:7px">📅</span>' : ""}
-      ${editable && k === tk ? '<span class="st">★</span>' : ""}
+      ${editable ? `<button type="button" class="pw-btn pw-star${isThumb ? " on" : ""}" data-lbthumb="${k}" title="카드 대표 썸네일">${isThumb ? "★" : "☆"}</button>` : ""}
+      ${editable && isCal ? `<button type="button" class="pw-btn pw-cal${isDayThumb ? " on" : ""}" data-lbdthumb="${k}" title="날짜 칸 사진으로 설정">📅</button>` : ""}
+      ${editable ? `<button type="button" class="pw-btn pw-del" data-delp="${k}" title="삭제" aria-label="삭제"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>` : ""}
       ${isVid ? `<span class="vbadge">▶${v.dur ? " " + fmtDur(v.dur) : ""}</span>` : ""}
       ${isYt ? `<a class="ytlink" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" title="${esc(v.url)}"><span class="ytdot">▶</span><span>${esc(v.label || "YouTube 열기")} ↗</span></a>` : ""}
     </div>`;
@@ -2409,7 +2420,21 @@ document.addEventListener("click", async e => {
   }
   else if(d.lbdthumb){
     const m = items[view.id], pid = d.lbdthumb, ph = items[pid];
-    if(m && ph && ph.d){ m.dt = { ...(m.dt || {}), [ph.d]:pid }; persist(); toast("이 날짜 칸 사진으로 설정했습니다"); }
+    if(m && ph && ph.d){
+      const curDayThumb = dayThumbKey(view.id, m, ph.d) === pid;
+      const nextDt = { ...(m.dt || {}) };
+      if(curDayThumb){
+        delete nextDt[ph.d];
+        m.dt = nextDt;
+        persist();
+        toast("날짜 칸 대표 사진 지정을 해제했습니다");
+      } else {
+        nextDt[ph.d] = pid;
+        m.dt = nextDt;
+        persist();
+        toast("이 날짜 칸 사진으로 설정했습니다");
+      }
+    }
   }
   else if(d.lbdel){
     const pid = d.lbdel;
