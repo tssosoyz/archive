@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Collection — Personal Archive</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.css">
 <style>
 :root{
   --bg:#ffffff;
@@ -19,7 +20,7 @@
   --frame-bg:#f2f2f3;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:var(--frame-bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif;line-height:1.5;min-height:100dvh}
+html,body{margin:0;padding:0;background:var(--frame-bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;line-height:1.5;min-height:100dvh}
 button,input,textarea,select{font:inherit;color:inherit;background:none;border:0;outline:none}
 button{cursor:pointer}
 
@@ -1402,7 +1403,7 @@ function renderHome(a){
         <strong>${esc(v.n)}</strong>
         ${v.desc ? `<small>${esc(v.desc)}</small>` : ""}
       </div>
-      ${editable ? `<button type="button" class="badge ${pub ? "" : "priv"}" data-togglecatpub="${id}" aria-label="공개 여부 전환">${pub ? '<span class="ic ic-unlock sm" aria-hidden="true"></span>공개' : '<span class="ic ic-lock sm" aria-hidden="true"></span>비공개'}</button>` : ""}
+      ${editable ? `<button type="button" class="badge ${pub ? "" : "priv"}" data-togglecatpub="${id}" aria-label="공개 여부 전환">${pub ? '공개' : '비공개'}</button>` : ""}
       ${editable ? `<button class="menu" data-catmenu="${id}" aria-label="카테고리 메뉴"><span class="ic ic-more" aria-hidden="true"></span></button>` : ""}
     </article>`;
   }).join("");
@@ -1444,7 +1445,7 @@ function renderFolder(a){
         <h1 class="nav-title">${esc(f.n)}</h1>
       </div>
       <div class="nav-actions folder-actions">
-        ${editable ? `<div class="folder-add-wrap"><button class="folder-plus" data-addmenu aria-label="메모 추가" aria-expanded="false"><span class="ic ic-plus" aria-hidden="true"></span></button><div class="add-menu" data-addchoices hidden><button data-newm="note">일반 메모</button><button data-newm="cal"><span class="ic ic-cal" aria-hidden="true"></span>캘린더</button></div></div>` : ""}
+        ${editable ? `<div class="folder-add-wrap"><button class="folder-plus" data-addmenu aria-label="메모 추가" aria-expanded="false"><span class="ic ic-plus" aria-hidden="true"></span></button><div class="add-menu" data-addchoices hidden><button data-newm="note">일반 메모</button><button data-newm="cal">캘린더</button></div></div>` : ""}
       </div>
     </div>
     ${f.desc ? `<div class="cat-subbar"><span class="cat-desc-text">${esc(f.desc)}</span></div>` : ""}
@@ -1952,7 +1953,7 @@ function th(id, m){
   return `<div class="th" style="background-image:url(${p.img});aspect-ratio:${ar}">${badge}</div>`;
 }
 function cardIn(id, v){
-  const privBadge = (!isExhibit() && v.public === false) ? `<div class="m-priv-tag"><span class="ic ic-lock sm" aria-hidden="true"></span>비공개</div>` : "";
+  const privBadge = (!isExhibit() && v.public === false) ? `<div class="m-priv-tag">비공개</div>` : "";
   const hd = (v.hT ? "" : esc(v.title || ""));
   const bodyHtml = v.hB ? "" : (
     v.type === "cal" ? mini(id, v) :
@@ -1975,7 +1976,7 @@ function opHtml(){
       <div class="sh-head">
         <h3>카드 및 전시 설정</h3>
         <div class="sh-ctl">
-          <button class="pubpill ${isPub ? "" : "priv"}" data-tgpub aria-label="전시 공개 전환">${isPub ? '<span class="ic ic-unlock sm" aria-hidden="true"></span>공개' : '<span class="ic ic-lock sm" aria-hidden="true"></span>비공개'}</button>
+          <button class="pubpill ${isPub ? "" : "priv"}" data-tgpub aria-label="전시 공개 전환">${isPub ? '공개' : '비공개'}</button>
           <div class="seg" role="group" aria-label="카드 크기">
             <button class="${m.w ? "" : "on"}" ${m.w ? 'data-tg="w"' : ""} title="1칸" aria-label="1칸">${ic1}</button>
             <button class="${m.w ? "on" : ""}" ${m.w ? "" : 'data-tg="w"'} title="2칸" aria-label="2칸">${ic2}</button>
