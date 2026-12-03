@@ -505,6 +505,19 @@ body.visitor .mode-pill{pointer-events:none}
 .lb-bar button.active{background:#ffd60a;color:#111}
 .lb-bar button.danger{background:rgba(217,56,58,.92);color:#fff}
 
+
+/* 라이트박스 사진 슬라이드 및 네비게이션 */
+.lightbox-stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;position:relative;touch-action:pan-y;user-select:none}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;z-index:4;backdrop-filter:blur(6px)}
+.lb-nav:active{background:rgba(255,255,255,.4)}
+.lb-prev{left:12px}
+.lb-next{right:12px}
+.lb-counter{position:absolute;top:calc(22px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);color:#fff;font-size:13px;font-weight:600;background:rgba(0,0,0,.45);padding:4px 12px;border-radius:999px;z-index:3;pointer-events:none}
+
+/* 캘린더 수정 시 메모 화면이 캘린더 위로 오도록 배치 */
+.cal-edit-stack{display:flex;flex-direction:column}
+.cal-edit-stack .dn{margin-top:0;margin-bottom:14px}
+
 /* Account strip + auth gate (하단 툴바와 겹치지 않도록 상단 일반 흐름에 배치) */
 [hidden]{display:none!important}
 body.authboot #shell{visibility:hidden}
@@ -929,7 +942,48 @@ async function syncFromBackgroundDB(){
     if(!hasUserMutated && !hasLocal && dbState && dbState.items){
       state = dbState;
       items = state.items;
-      applyBg();
+      
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
+  }
+});
+
+applyBg();
       render();
     } else {
       await idbPutRecord("state", "root", state);
@@ -1054,7 +1108,48 @@ async function enterVisitor(db){
       });
     } else toast("로그인하면 전시를 볼 수 있습니다");
   }catch(e){}
-  state = st; items = st.items; applyBg(); view = { n:"home" }; render();
+  state = st; items = st.items; 
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
+  }
+});
+
+applyBg(); view = { n:"home" }; render();
 }
 
 async function initCloud(){
@@ -1080,7 +1175,48 @@ async function initCloud(){
         state = { title:(meta && meta.title) || "Collection", subtitle:(meta && meta.subtitle) || "", bg:(meta && meta.bg) || "", items:cloudItems };
         items = state.items;
         safeStorage.set(STORAGE_KEY, JSON.stringify(state));
-        applyBg(); view = { n:"home" }; render();
+        
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
+  }
+});
+
+applyBg(); view = { n:"home" }; render();
       } else {
         for(const id in cloudItems){ if(!(id in items)) items[id] = cloudItems[id]; }
         render();
@@ -1169,19 +1305,30 @@ function render(){
   if(op && view.n === "memo") a.insertAdjacentHTML("beforeend", opHtml());
   if(cf) a.insertAdjacentHTML("beforeend", cfHtml());
   if(lightboxMedia){
-    const lbItem = lightboxMedia.id ? items[lightboxMedia.id] : null;
+    const list = lightboxMedia.list || [];
+    const idx = typeof lightboxMedia.idx === "number" ? lightboxMedia.idx : -1;
+    const curEntry = (list.length && idx >= 0 && list[idx]) ? list[idx] : null;
+    const curId = curEntry ? curEntry.id : lightboxMedia.id;
+    const curSrc = curEntry ? curEntry.src : lightboxMedia.src;
+    const lbItem = curId ? items[curId] : null;
     const inner = lightboxMedia.type === "video"
-      ? `<video src="${lightboxMedia.src}" poster="${lightboxMedia.poster || ""}" controls ${lightboxMedia.pick ? "" : "autoplay"} playsinline></video>`
-      : `<img src="${lightboxMedia.src}" alt="">`;
-    const posterBtn = (lightboxMedia.type === "video" && lightboxMedia.id && !visitor) ? `<button type="button" class="poster-btn" data-setposter>이 장면을 썸네일로</button>` : "";
+      ? `<video src="${curSrc}" poster="${lightboxMedia.poster || ""}" controls ${lightboxMedia.pick ? "" : "autoplay"} playsinline></video>`
+      : `<div class="lightbox-stage" id="lbStage"><img src="${curSrc}" alt="" draggable="false"></div>`;
+    const posterBtn = (lightboxMedia.type === "video" && curId && !visitor) ? `<button type="button" class="poster-btn" data-setposter>이 장면을 썸네일로</button>` : "";
     const posterHint = lightboxMedia.pick ? `<div class="poster-hint">영상을 움직여 원하는 장면에서 멈추고 '이 장면을 썸네일로'를 누르세요 ${esc(lightboxMedia.note || "")}<br>다 골랐으면 ×를 눌러 닫으세요</div>` : "";
+    const hasMulti = lightboxMedia.type === "image" && list.length > 1;
+    const navHtml = hasMulti ? `
+      <div class="lb-counter">${idx + 1} / ${list.length}</div>
+      <button type="button" class="lb-nav lb-prev" data-lbstep="-1" aria-label="이전 사진">‹</button>
+      <button type="button" class="lb-nav lb-next" data-lbstep="1" aria-label="다음 사진">›</button>
+    ` : "";
     let lbActions = "";
     if(lbItem && lbItem.kind === "v" && view.n === "memo" && !isExhibit() && !visitor){
       lbActions = `<div class="lb-bar">
-        <button type="button" data-pickposter="${lightboxMedia.id}">썸네일 장면 고르기</button>
+        <button type="button" data-pickposter="${curId}">썸네일 장면 고르기</button>
       </div>`;
     }
-    a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}<button data-closelb>×</button>${posterBtn}${posterHint}${lbActions}</div>`);
+    a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}${navHtml}<button data-closelb>×</button>${posterBtn}${posterHint}${lbActions}</div>`);
   }
 
   if(view.n === "home") layoutCatGrid();
@@ -1270,18 +1417,21 @@ function renderMemo(a){
       g += `<div data-day="${k}" class="${k === selDay ? "on" : ""} ${ds.has(k) ? "has" : ""} ${dk ? "pd" : ""}"${dk ? ` style="background-image:url(${dk})"` : ""}>${d}</div>`;
     }
     const dayText = (m.days || {})[selDay] || "";
-    body = `<div class="cal${m.dP !== false ? " dp" : ""}">
+    const calBoxHtml = `<div class="cal${m.dP !== false ? " dp" : ""}">
       <div class="h"><button data-mv="-1">‹</button><b>${y}년 ${mo+1}월</b><button data-mv="1">›</button></div>
       <div class="g">${g}</div>
-    </div>
-    ${selDay ? `<div class="dn">
+    </div>`;
+    const dayNoteHtml = selDay ? `<div class="dn">
       <b>${selDay}</b>
       ${editable
         ? `<textarea id="dt" placeholder="이 날의 메모를 남겨보세요">${esc(dayText)}</textarea>`
         : `<div style="margin-top:6px;white-space:pre-wrap;font-size:15px;color:#333">${esc(dayText || "작성된 메모가 없습니다.")}</div>`
       }
       ${photos(view.id, selDay)}
-    </div>` : `<div class="hint" style="margin-top:14px">날짜를 선택하면 해당 날짜의 기록을 볼 수 있습니다</div>`}`;
+    </div>` : `<div class="hint" style="margin-top:14px">날짜를 선택하면 해당 날짜의 기록을 볼 수 있습니다</div>`;
+    body = (editable && selDay)
+      ? `<div class="cal-edit-stack">${dayNoteHtml}${calBoxHtml}</div>`
+      : `${calBoxHtml}${dayNoteHtml}`;
   } else {
     body = `${m.sD ? `<div class="rh" style="margin-bottom:6px"><span>${dateLbl(m.c || m.u)}</span></div>` : ""}
       ${blocksHtml(m)}
@@ -1574,14 +1724,96 @@ function finishMediaSheet(){
     state.bgColor = /^#[0-9a-fA-F]{6}$/.test(s.color || "") ? s.color : "#fde2e4";
     state.bg = ""; state.bgRaw = ""; delete state.bgRatio; delete state.bgCrop;
     sheet = null; cropLoadedImg = null;
-    persist(); applyBg();
+    persist(); 
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
+  }
+});
+
+applyBg();
     toast("배경 색상이 적용되었습니다");
   } else if(kind === "bg"){
     state.bgColor = "";
     if(s.rawImg){ state.bg = out; state.bgRaw = s.rawImg; state.bgRatio = s.ratio; state.bgCrop = { ...s.crop }; }
     else { state.bg = ""; state.bgRaw = ""; delete state.bgRatio; delete state.bgCrop; }
     sheet = null; cropLoadedImg = null;
-    persist(); applyBg();
+    persist(); 
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
+  }
+});
+
+applyBg();
     toast(s.rawImg ? "배경 이미지가 적용되었습니다" : "배경 이미지를 제거했습니다");
   } else {
     save(uid(), { kind:"p", m:s.memo, d:s.day, img:out, r:+(1 / ratioNum(s.ratio)).toFixed(3), u:Date.now() });
@@ -2173,7 +2405,7 @@ document.addEventListener("click", async e => {
   if(noClick){ noClick = false; return; }
   if(e.target.closest("a.ytlink")) return;
 
-  const t = e.target.closest("[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],.sh");
+  const t = e.target.closest("[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbstep],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],.sh");
   if(!t) return;
   const d = t.dataset;
 
@@ -2443,7 +2675,30 @@ document.addEventListener("click", async e => {
   }
   else if(d.lb){
     pa = null;
-    lightboxMedia = { type:"image", src:d.lb, id:d.lbid || null };
+    const lbid = d.lbid || null;
+    const curIt = lbid ? items[lbid] : null;
+    let list = [];
+    let idx = 0;
+    if(curIt && curIt.m){
+      const dayKey = curIt.d || "";
+      list = Object.entries(items)
+        .filter(([,v]) => v && (v.kind === "p" || v.kind === "yt") && v.m === curIt.m && (v.d || "") === dayKey)
+        .sort((a,b) => a[1].u - b[1].u)
+        .map(([k, v]) => ({ id:k, src:v.img }));
+      idx = Math.max(0, list.findIndex(x => x.id === lbid));
+    }
+    if(!list.length) list = [{ id:lbid, src:d.lb }];
+    lightboxMedia = { type:"image", src:list[idx].src, id:list[idx].id, list, idx };
+  }
+  else if(d.lbstep){
+    e.stopPropagation();
+    if(lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+      const len = lightboxMedia.list.length;
+      const nextIdx = (lightboxMedia.idx + Number(d.lbstep) + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    }
   }
   else if(d.lbthumb){
     const m = items[view.id], pid = d.lbthumb, cur = thumbKey(view.id, m) === pid;
@@ -2499,7 +2754,7 @@ document.addEventListener("click", async e => {
     return;
   }
   else if(d.closelb !== undefined){
-    if(t.classList.contains("lightbox") && (e.target.tagName === "VIDEO" || e.target.closest(".lb-bar"))) return;
+    if(t.classList.contains("lightbox") && (e.target.tagName === "VIDEO" || e.target.tagName === "IMG" || e.target.closest(".lb-bar,.lb-nav"))) return;
     lightboxMedia = null;
     if(posterQueue.length) openNextPoster();
   }
@@ -2554,7 +2809,48 @@ document.addEventListener("click", async e => {
       idbClearStore("videos");
       state = createSeedState();
       items = state.items;
-      persist(); applyBg(); view = { n:"home" }; render();
+      persist(); 
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
+  }
+});
+
+applyBg(); view = { n:"home" }; render();
       toast("기본 아카이브 상태로 초기화했습니다");
     }};
   }
@@ -2620,7 +2916,48 @@ document.addEventListener("change", async e => {
   }
   else if(e.target.id === "bgFile" && e.target.files[0]){
     const { img } = await shrink(e.target.files[0], 960);
-    state.bg = img; persist(); applyBg();
+    state.bg = img; persist(); 
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
+  }
+});
+
+applyBg();
     toast("배경 이미지가 적용되었습니다");
   }
   else if(e.target.id === "importFile" && e.target.files[0]){
@@ -2628,7 +2965,48 @@ document.addEventListener("change", async e => {
       const txt = await e.target.files[0].text();
       const parsed = JSON.parse(txt);
       if(parsed && parsed.items){
-        state = parsed; items = state.items; persist(); applyBg(); view = { n:"home" }; render();
+        state = parsed; items = state.items; persist(); 
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
+  }
+});
+
+applyBg(); view = { n:"home" }; render();
         toast("아카이브 데이터를 불러왔습니다");
       } else {
         toast("올바른 아카이브 백업 파일이 아닙니다");
@@ -2679,6 +3057,47 @@ document.addEventListener("input", e => {
   else if(e.target.id === "dt"){
     const m = items[view.id];
     if(m && selDay){ m.days = { ...(m.days || {}), [selDay]:e.target.value }; m.u = Date.now(); persist(); }
+  }
+});
+
+
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
   }
 });
 
@@ -2925,7 +3344,48 @@ async function enterOwner(pre) {
   items = state.items = state.items || {};
   safeStorage.set(LAST_UID_KEY, currentUser.id);
   document.title = (state.title || 'Collection') + ' — Personal Archive';
-  applyBg(); view = { n: 'home' }; selDay = null; render();
+  
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
+  }
+});
+
+applyBg(); view = { n: 'home' }; selDay = null; render();
   showAppUI();
   if (isNew) syncArchive().catch(e => toast('첫 저장 실패: ' + (e.message || e)));
 }
@@ -2939,7 +3399,48 @@ async function openPublic(slug) {
   document.body.classList.add('visitor');
   state = st; items = st.items;
   document.title = st.title + ' — Personal Archive';
-  applyBg(); view = { n: 'home' }; selDay = null; render();
+  
+/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
+let lbTouchX = null, lbTouchY = null;
+document.addEventListener("pointerdown", e => {
+  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
+  if(!e.target.closest("#lbStage")) return;
+  lbTouchX = e.clientX;
+  lbTouchY = e.clientY;
+});
+document.addEventListener("pointerup", e => {
+  if(lbTouchX === null) return;
+  const dx = e.clientX - lbTouchX;
+  const dy = e.clientY - lbTouchY;
+  lbTouchX = null; lbTouchY = null;
+  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
+    const len = lightboxMedia.list.length;
+    const step = dx < 0 ? 1 : -1;
+    const nextIdx = (lightboxMedia.idx + step + len) % len;
+    lightboxMedia.idx = nextIdx;
+    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+    noClick = true; setTimeout(() => { noClick = false; }, 120);
+    render();
+  }
+});
+document.addEventListener("keydown", e => {
+  if(!lightboxMedia) return;
+  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
+  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
+    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      const len = lightboxMedia.list.length;
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      const nextIdx = (lightboxMedia.idx + step + len) % len;
+      lightboxMedia.idx = nextIdx;
+      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
+      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
+      render();
+    }
+  }
+});
+
+applyBg(); view = { n: 'home' }; selDay = null; render();
   showAppUI();
 }
 
