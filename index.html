@@ -318,7 +318,14 @@ body.visitor .mode-pill{pointer-events:none}
 .page .t{font-size:22px;font-weight:700;padding:8px 0 12px;letter-spacing:-.02em;width:100%}
 .page .ro-title{font-size:22px;font-weight:700;padding:8px 0 12px;letter-spacing:-.02em;margin:0}
 .bk{display:flex;align-items:flex-start;gap:10px;margin-bottom:2px}
-.bk textarea,.bk .ro-line{min-height:0;resize:none;line-height:1.65;overflow:hidden;padding:2px 0;flex:1;font-size:15.5px;width:100%}
+.bk textarea,.bk .ro-line,.bk .rich-editor{min-height:0;resize:none;line-height:1.65;overflow:hidden;padding:2px 0;flex:1;font-size:15.5px;width:100%}
+.rich-toolbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:2px 0 12px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.rich-toolbar button{min-width:30px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:13px}
+.rich-toolbar button:active{background:#e8e8e8;transform:scale(.96)}
+.rich-toolbar .colors{display:flex;gap:5px;align-items:center;margin-left:2px}
+.rich-toolbar .color{width:22px;min-width:22px;height:22px;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.2)}
+.rich-editor:empty:before{content:attr(data-placeholder);color:var(--muted)}
+.rich-editor [style*="color"]{font-weight:inherit}
 .bk.dd textarea,.bk.dd .ro-line{color:var(--muted);text-decoration:line-through}
 .ck{width:22px;height:22px;border-radius:50%;border:1.8px solid #bbb;margin-top:5px;flex:none;color:#fff;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center}
 .ck.on{background:var(--ink);border-color:var(--ink)}
@@ -912,14 +919,15 @@ function flushEditor(){
       }
     }
   } else {
-    const tas = [...document.querySelectorAll(".bk textarea[data-bi]")];
+    const tas = [...document.querySelectorAll(".bk [data-bi]")];
     if(tas.length){
       const bs = blks(m);
       tas.forEach(ta => {
         const idx = +ta.dataset.bi;
-        if(bs[idx] && bs[idx].x !== ta.value){
-          bs[idx].x = ta.value;
-          changed = true;
+        if(bs[idx]){
+          const html = safeRichHTML(ta.innerHTML);
+          const text = ta.innerText.replace(/\n+$/," ").trimEnd();
+          if(bs[idx].x !== text || bs[idx].html !== html){ bs[idx].x = text; bs[idx].html = html; changed = true; }
         }
       });
       const nextText = plain(m);
@@ -2184,17 +2192,54 @@ function blks(m){
 function plain(m){
   return blks(m).map(b => (b.t === "c" ? (b.d ? "☑ " : "☐ ") : "") + b.x).join("\n").trim();
 }
+function safeRichHTML(html){
+  const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+  const allowed = new Set(["B","STRONG","I","EM","U","SPAN","BR","DIV","P"]);
+  const clean = node => {
+    [...node.childNodes].forEach(child => {
+      if(child.nodeType === 1){
+        if(!allowed.has(child.tagName)){ child.replaceWith(...child.childNodes); return; }
+        const original = child.getAttribute("style") || "";
+        [...child.attributes].forEach(a => child.removeAttribute(a.name));
+        if(child.tagName === "SPAN"){
+          // 서식 색상은 지정한 글자색만 허용
+          const match = original.match(/color\s*:\s*(#[0-9a-f]{3,8}|rgb\([\d\s,]+\)|[a-z]+)/i);
+          if(match) child.setAttribute("style", `color:${match[1]}`);
+        }
+        clean(child);
+      }else if(child.nodeType !== 3){ child.remove(); }
+    });
+  };
+  clean(doc.body);
+  return doc.body.innerHTML;
+}
+function richValue(b){
+  if(typeof b.html === "string") return safeRichHTML(b.html);
+  return esc(b.x || "").replace(/\n/g,"<br>");
+}
 function blocksHtml(m){
   const bs = blks(m);
+  const toolbar = !isExhibit() ? `<div class="rich-toolbar" aria-label="글씨 서식">
+    <button type="button" data-format="bold" aria-label="볼드체"><b>B</b></button>
+    <button type="button" data-format="italic" aria-label="이탤릭체"><i>I</i></button>
+    <button type="button" data-format="underline" aria-label="밑줄"><u>U</u></button>
+    <span class="colors" aria-label="글씨 색상">
+      <button type="button" class="color" data-color="#222222" style="background:#222222" aria-label="검정"></button>
+      <button type="button" class="color" data-color="#777777" style="background:#777777" aria-label="회색"></button>
+      <button type="button" class="color" data-color="#c65353" style="background:#c65353" aria-label="빨강"></button>
+      <button type="button" class="color" data-color="#5279b8" style="background:#5279b8" aria-label="파랑"></button>
+      <button type="button" class="color" data-color="#56866b" style="background:#56866b" aria-label="초록"></button>
+    </span>
+  </div>` : "";
   if(isExhibit()){
-    return `<div id="bl">${bs.filter(b => b.x.trim()).map(b => `<div class="bk${b.t === "c" && b.d ? " dd" : ""}">
+    return `${toolbar}<div id="bl">${bs.map(b => `<div class="bk${b.t === "c" && b.d ? " dd" : ""}">
       ${b.t === "c" ? `<span class="ck${b.d ? " on" : ""}" style="cursor:default">${b.d ? "✓" : ""}</span>` : ""}
-      <div class="ro-line" style="white-space:pre-wrap">${esc(b.x)}</div>
+      <div class="ro-line" style="white-space:pre-wrap">${b.html ? safeRichHTML(b.html) : (b.x === "" ? "&nbsp;" : esc(b.x))}</div>
     </div>`).join("")}</div>`;
   }
-  return `<div id="bl">${bs.map((b, i) => `<div class="bk${b.t === "c" && b.d ? " dd" : ""}">
+  return `${toolbar}<div id="bl">${bs.map((b, i) => `<div class="bk${b.t === "c" && b.d ? " dd" : ""}">
     ${b.t === "c" ? `<button class="ck${b.d ? " on" : ""}" data-ck="${i}">${b.d ? "✓" : ""}</button>` : ""}
-    <textarea rows="1" data-bi="${i}" placeholder="${bs.length === 1 ? "내용을 입력하세요" : ""}">${esc(b.x)}</textarea>
+    ${b.t === "c" ? `<div class="rich-editor" contenteditable="true" data-bi="${i}" style="white-space:pre-wrap">${richValue(b)}</div>` : `<div class="rich-editor" contenteditable="true" data-bi="${i}" data-placeholder="${bs.length === 1 ? "내용을 입력하세요" : ""}" style="white-space:pre-wrap">${richValue(b)}</div>`}
   </div>`).join("")}</div>`;
 }
 
@@ -2987,6 +3032,32 @@ applyBg(); view = { n:"home" }; render();
   }
 });
 
+
+// 글씨 서식 도구: 선택 영역에만 적용하고 메모 데이터에 즉시 저장
+let richSelection = null;
+document.addEventListener("selectionchange", () => {
+  const sel = window.getSelection();
+  if(sel && sel.rangeCount && sel.anchorNode){
+    const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+    if(el && el.closest && el.closest(".rich-editor")) richSelection = sel.getRangeAt(0).cloneRange();
+  }
+});
+document.addEventListener("mousedown", e => { if(e.target.closest(".rich-toolbar button")) e.preventDefault(); });
+document.addEventListener("click", e => {
+  const btn = e.target.closest(".rich-toolbar button");
+  if(!btn) return;
+  const selectedNode = richSelection && richSelection.startContainer;
+  const selectedEl = selectedNode && (selectedNode.nodeType === 1 ? selectedNode : selectedNode.parentElement);
+  const editor = selectedEl && selectedEl.closest ? selectedEl.closest(".rich-editor[contenteditable=true]") : document.querySelector(".rich-editor[contenteditable=true]");
+  if(!editor) return;
+  editor.focus();
+  const sel = window.getSelection();
+  if(richSelection && sel){ sel.removeAllRanges(); sel.addRange(richSelection); }
+  if(btn.dataset.format) document.execCommand(btn.dataset.format, false, null);
+  if(btn.dataset.color) document.execCommand("foreColor", false, btn.dataset.color);
+  editor.dispatchEvent(new InputEvent("input", {bubbles:true, inputType:"format"}));
+  const m = items[view.id]; if(m){ flushEditor(); }
+});
 document.addEventListener("input", e => {
   if(e.target.id === "homeTitle"){ state.title = e.target.innerText; persist(); }
   else if(e.target.id === "homeSubtitle"){ state.subtitle = e.target.innerText; persist(); }
@@ -3012,11 +3083,10 @@ document.addEventListener("input", e => {
   else if(e.target.dataset.bi !== undefined){
     const i = +e.target.dataset.bi, m = items[view.id];
     if(m){
-      blks(m)[i].x = e.target.value;
-      m.text = plain(m);
-      m.u = Date.now();
-      persist();
-      grow(e.target);
+      const b = blks(m)[i];
+      b.html = safeRichHTML(e.target.innerHTML);
+      b.x = e.target.innerText.replace(/\n+$/," ").trimEnd();
+      m.text = plain(m); m.u = Date.now(); persist();
     }
   }
   else if(e.target.id === "ti"){
