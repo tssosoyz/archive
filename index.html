@@ -315,14 +315,15 @@ body.visitor .mode-pill{pointer-events:none}
 
 /* 메모 상세 & 에디터 페이지 */
 .page{padding:10px 18px 50px}
-.page .t{font-size:22px;font-weight:700;padding:8px 0 12px;letter-spacing:-.02em;width:100%}
-.page .ro-title{font-size:22px;font-weight:700;padding:8px 0 12px;letter-spacing:-.02em;margin:0}
+.page .t{display:block;font-size:22px;font-weight:700;line-height:1.35;padding:8px 0 12px;letter-spacing:-.02em;width:100%;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.page .ro-title{overflow-wrap:anywhere;word-break:break-word;font-size:22px;font-weight:700;padding:8px 0 12px;letter-spacing:-.02em;margin:0}
 .bk{display:flex;align-items:flex-start;gap:10px;margin-bottom:2px}
 .bk textarea,.bk .ro-line,.bk .rich-editor{min-height:0;resize:none;line-height:1.65;overflow:hidden;padding:2px 0;flex:1;font-size:15.5px;width:100%}
 .memo-tools{display:flex;align-items:center;gap:4px;min-width:0;flex:1}
 .memo-tools .icon-btn{width:30px;height:30px;padding:0;flex-shrink:0}
 .rich-toolbar{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;margin:0;padding:0;border:0;background:none;min-width:0}
 .rich-toolbar button{min-width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;font-size:15px;flex-shrink:0}
+.rich-toolbar button[data-format="undo"],.rich-toolbar button[data-format="redo"]{font-size:19px}
 .rich-toolbar button:active{background:var(--surface);transform:scale(.96)}
 .rich-toolbar .colors{display:flex;gap:6px;align-items:center;margin-left:4px}
 .rich-toolbar .color{width:18px;min-width:18px;height:18px;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.2)}
@@ -1460,7 +1461,7 @@ function renderMemo(a){
     </div>
     <div class="page">
       ${editable
-        ? `<input class="t" id="ti" placeholder="제목 (선택)" value="${esc(m.title || "")}">`
+        ? `<textarea class="t" id="ti" rows="1" placeholder="제목 (선택)" enterkeyhint="done">${esc(m.title || "")}</textarea>`
         : (m.title ? `<h2 class="ro-title">${esc(m.title)}</h2>` : "")
       }
       ${body}
@@ -2227,12 +2228,12 @@ function richToolbarHtml(){
     <button type="button" data-format="italic" aria-label="이탤릭체"><i>I</i></button>
     <button type="button" data-format="underline" aria-label="밑줄"><u>U</u></button>
     <span class="colors" aria-label="글씨 색상">
-      <button type="button" class="color" data-color="#222222" style="background:#222222" aria-label="검정"></button>
       <button type="button" class="color" data-color="#777777" style="background:#777777" aria-label="회색"></button>
       <button type="button" class="color" data-color="#c65353" style="background:#c65353" aria-label="빨강"></button>
       <button type="button" class="color" data-color="#5279b8" style="background:#5279b8" aria-label="파랑"></button>
-      <button type="button" class="color" data-color="#56866b" style="background:#56866b" aria-label="초록"></button>
     </span>
+    <button type="button" data-format="undo" aria-label="되돌리기" title="되돌리기">↶</button>
+    <button type="button" data-format="redo" aria-label="다시 실행" title="다시 실행">↷</button>
   </div>`;
 }
 function blocksHtml(m){
@@ -2294,6 +2295,7 @@ function warmMemoVideos(){
   });
 }
 function afterMemo(){
+  { const ti = document.getElementById("ti"); if(ti) grow(ti); }
   document.querySelectorAll(".bk textarea").forEach(grow);
   layoutPhotos();
   warmMemoVideos();
@@ -2322,7 +2324,7 @@ function layoutGrid(order, drag){
 addEventListener("resize", () => {
   if(view.n === "home") layoutCatGrid();
   if(view.n === "folder") layoutGrid();
-  if(view.n === "memo") layoutPhotos();
+  if(view.n === "memo"){ layoutPhotos(); const ti = document.getElementById("ti"); if(ti) grow(ti); }
 });
 document.addEventListener("load", e => {
   if(e.target && e.target.tagName === "IMG" && e.target.closest(".page .ph")) layoutPhotos();
@@ -2364,6 +2366,12 @@ function setCaretOffset(el, p){
   sel.removeAllRanges(); sel.addRange(r);
 }
 document.addEventListener("keydown", e => {
+  if(e.target.id === "ti" && e.key === "Enter" && !e.isComposing && e.keyCode !== 229){
+    e.preventDefault();
+    const first = document.querySelector(".rich-editor[contenteditable=true]");
+    if(first) first.focus(); else e.target.blur();
+    return;
+  }
   const t = e.target, bi = t.dataset && t.dataset.bi;
   if(bi === undefined || e.isComposing || e.keyCode === 229) return;
   const i = +bi, m = items[view.id];
@@ -3114,7 +3122,13 @@ document.addEventListener("click", e => {
   const sel = window.getSelection();
   if(richSelection && sel){ sel.removeAllRanges(); sel.addRange(richSelection); }
   if(btn.dataset.format) document.execCommand(btn.dataset.format, false, null);
-  if(btn.dataset.color) document.execCommand("foreColor", false, btn.dataset.color);
+  if(btn.dataset.color){
+    const toRgb = h => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16 & 255},${n >> 8 & 255},${n & 255})`; };
+    const cur = String(document.queryCommandValue("foreColor") || "").replace(/\s+/g, "");
+    const baseColor = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#111111";
+    const same = cur === toRgb(btn.dataset.color);
+    document.execCommand("foreColor", false, same ? baseColor : btn.dataset.color);
+  }
   editor.dispatchEvent(new InputEvent("input", {bubbles:true, inputType:"format"}));
   const m = items[view.id]; if(m){ flushEditor(); }
 });
@@ -3150,6 +3164,8 @@ document.addEventListener("input", e => {
     }
   }
   else if(e.target.id === "ti"){
+    if(/\n/.test(e.target.value)) e.target.value = e.target.value.replace(/\n+/g, " ");
+    grow(e.target);
     const m = items[view.id];
     if(m){ m.title = e.target.value; m.u = Date.now(); persist(); }
   }
