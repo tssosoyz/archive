@@ -326,6 +326,8 @@ body.visitor .mode-pill{pointer-events:none}
 .rich-toolbar button:active{background:var(--surface);transform:scale(.96)}
 .rich-toolbar .colors{display:flex;gap:6px;align-items:center;margin-left:4px}
 .rich-toolbar .color{width:18px;min-width:18px;height:18px;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.2)}
+.rich-editor{outline:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:text;user-select:text;min-height:1.65em}
+.rich-editor:focus{outline:none;box-shadow:none}
 .rich-editor:empty:before{content:attr(data-placeholder);color:var(--muted)}
 .rich-editor [style*="color"]{font-weight:inherit}
 .bk.dd textarea,.bk.dd .ro-line{color:var(--muted);text-decoration:line-through}
@@ -2295,7 +2297,7 @@ function afterMemo(){
   document.querySelectorAll(".bk textarea").forEach(grow);
   layoutPhotos();
   warmMemoVideos();
-  if(pf){ const t = document.querySelector(`[data-bi="${pf.i}"]`); if(t){ t.focus(); try{ t.setSelectionRange(pf.p, pf.p); }catch(e){} } pf = null; }
+  if(pf){ const t = document.querySelector(`[data-bi="${pf.i}"]`); if(t){ t.focus(); setCaretOffset(t, pf.p); } pf = null; }
 }
 
 function layoutGrid(order, drag){
@@ -2329,19 +2331,72 @@ document.addEventListener("load", e => {
 document.addEventListener("focusin", e => {
   if(e.target.dataset && e.target.dataset.bi !== undefined) lf = { id:view.id, i:+e.target.dataset.bi };
 });
+/* contenteditable 블록용 캐럿·분할 헬퍼 (textarea의 selectionStart는 div에 없음) */
+function richText(html){
+  const d = document.createElement("div");
+  d.style.cssText = "position:fixed;left:-9999px;top:0;width:300px;white-space:pre-wrap";
+  d.innerHTML = html;
+  document.body.appendChild(d);
+  const t = d.innerText.replace(/\n+$/, "").trimEnd();
+  d.remove();
+  return t;
+}
+function richLen(html){ const d = document.createElement("div"); d.innerHTML = html; return d.textContent.length; }
+function caretSplit(el){
+  const sel = window.getSelection();
+  if(!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return null;
+  const r = sel.getRangeAt(0);
+  const head = document.createRange(); head.selectNodeContents(el); head.setEnd(r.startContainer, r.startOffset);
+  const tail = document.createRange(); tail.selectNodeContents(el); tail.setStart(r.endContainer, r.endOffset);
+  const toHtml = rg => { const d = document.createElement("div"); d.appendChild(rg.cloneContents()); return safeRichHTML(d.innerHTML); };
+  return { before:toHtml(head), after:toHtml(tail), collapsed:r.collapsed };
+}
+function setCaretOffset(el, p){
+  if(!el.isContentEditable){ try{ el.setSelectionRange(p, p); }catch(e){} return; }
+  const sel = window.getSelection(), r = document.createRange();
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let n, left = p, done = false;
+  while((n = w.nextNode())){
+    if(left <= n.length){ r.setStart(n, left); r.collapse(true); done = true; break; }
+    left -= n.length;
+  }
+  if(!done){ r.selectNodeContents(el); r.collapse(p <= 0); }
+  sel.removeAllRanges(); sel.addRange(r);
+}
 document.addEventListener("keydown", e => {
   const t = e.target, bi = t.dataset && t.dataset.bi;
   if(bi === undefined || e.isComposing || e.keyCode === 229) return;
-  const i = +bi, m = items[view.id], bs = blks(m), b = bs[i];
+  const i = +bi, m = items[view.id];
+  if(!m) return;
   if(e.key === "Enter" && !e.shiftKey){
     e.preventDefault();
-    const p = t.selectionStart;
+    flushEditor();
+    const bs = blks(m), b = bs[i];
     if(b.t === "c" && !b.x){ b.t = "t"; pf = {i, p:0}; }
-    else { const rest = b.x.slice(p); b.x = b.x.slice(0, p); bs.splice(i+1, 0, {t:b.t, x:rest, d:false}); pf = {i:i+1, p:0}; }
-  } else if(e.key === "Backspace" && t.selectionStart === 0 && t.selectionEnd === 0){
+    else {
+      const sp = caretSplit(t);
+      if(!sp) return;
+      const bx = richText(sp.before), ax = richText(sp.after);
+      b.x = bx; b.html = bx ? sp.before : "";
+      bs.splice(i+1, 0, {t:b.t, x:ax, html:ax ? sp.after : "", d:false});
+      pf = {i:i+1, p:0};
+    }
+  } else if(e.key === "Backspace"){
+    const sp = caretSplit(t);
+    if(!sp || !sp.collapsed || richLen(sp.before) !== 0) return;
+    flushEditor();
+    const bs = blks(m), b = bs[i];
     if(b.t === "c"){ e.preventDefault(); b.t = "t"; pf = {i, p:0}; }
-    else if(i > 0){ e.preventDefault(); const pv = bs[i-1], pos = pv.x.length; pv.x += b.x; bs.splice(i, 1); pf = {i:i-1, p:pos}; }
-    else return;
+    else if(i > 0){
+      e.preventDefault();
+      const pv = bs[i-1];
+      const ph = typeof pv.html === "string" ? pv.html : esc(pv.x || "").replace(/\n/g, "<br>");
+      const bh = typeof b.html === "string" ? b.html : esc(b.x || "").replace(/\n/g, "<br>");
+      pv.html = safeRichHTML(ph + bh);
+      pv.x = richText(pv.html);
+      bs.splice(i, 1);
+      pf = {i:i-1, p:richLen(ph)};
+    } else return;
   } else return;
   m.text = plain(m); m.u = Date.now(); persist(); render();
 });
