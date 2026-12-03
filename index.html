@@ -499,7 +499,7 @@ body.visitor .mode-pill{pointer-events:none}
 .swatch.active{border-color:var(--ink);box-shadow:0 0 0 2px #fff inset}
 .lightbox .poster-hint{position:absolute;left:16px;right:70px;top:calc(60px + env(safe-area-inset-top,0px));color:rgba(255,255,255,.88);font-size:12px;line-height:1.55;pointer-events:none}
 .lightbox button.poster-btn{top:calc(16px + env(safe-area-inset-top,0px));left:16px;right:auto;width:auto;height:auto;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;background:rgba(255,255,255,.92);color:#111}
-.lightbox > button[data-closelb]{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:22px;z-index:2}
+.lightbox > button[data-closelb]{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;padding:6px 8px;border-radius:0;background:none;color:#fff;font-size:26px;line-height:1;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.65)}
 .lb-bar{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:16px;right:16px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;z-index:3}
 .lb-bar button,.lb-bar a{padding:10px 15px;border-radius:999px;background:rgba(255,255,255,.92);color:#111;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);box-shadow:0 4px 16px rgba(0,0,0,.3)}
 .lb-bar button.active{background:#ffd60a;color:#111}
@@ -508,8 +508,8 @@ body.visitor .mode-pill{pointer-events:none}
 
 /* 라이트박스 사진 슬라이드 및 네비게이션 */
 .lightbox-stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;position:relative;touch-action:pan-y;user-select:none}
-.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;z-index:4;backdrop-filter:blur(6px)}
-.lb-nav:active{background:rgba(255,255,255,.4)}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);padding:8px 10px;border-radius:0;background:none;color:#fff;font-size:28px;line-height:1;display:flex;align-items:center;justify-content:center;z-index:4;text-shadow:0 1px 6px rgba(0,0,0,.65)}
+.lb-nav:active{opacity:.65}
 .lb-prev{left:12px}
 .lb-next{right:12px}
 .lb-counter{position:absolute;top:calc(22px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);color:#fff;font-size:13px;font-weight:600;background:rgba(0,0,0,.45);padding:4px 12px;border-radius:999px;z-index:3;pointer-events:none}
