@@ -2701,14 +2701,14 @@ document.addEventListener("click", async e => {
       const vw = vEl.videoWidth, vh = vEl.videoHeight;
       if(!vw || !vh) throw new Error("no frame");
       // 썸네일 데이터가 Supabase 전체 상태 저장 요청을 과도하게 키우지 않도록 크기 제한
-      const k = Math.min(1, 320 / Math.max(vw, vh));
+      const k = Math.min(1, 480 / Math.max(vw, vh));
       const c = document.createElement("canvas");
       c.width = Math.max(1, Math.round(vw * k)); c.height = Math.max(1, Math.round(vh * k));
       c.getContext("2d").drawImage(vEl, 0, 0, c.width, c.height);
       const px = c.getContext("2d").getImageData(0, 0, Math.min(8, c.width), Math.min(8, c.height)).data;
       let seen = false; for(let i = 3; i < px.length; i += 4){ if(px[i] > 0){ seen = true; break; } }
       if(!seen) throw new Error("blank");
-      it.img = c.toDataURL("image/jpeg", 0.58);
+      it.img = c.toDataURL("image/jpeg", 0.72);
       it.r = +(c.height / c.width).toFixed(3);
       persist();
       lightboxMedia.poster = it.img;
