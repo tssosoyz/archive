@@ -493,12 +493,13 @@ body.visitor .mode-pill{pointer-events:none}
 .empty-msg{padding:44px 16px;text-align:center;color:var(--muted);font-size:14px}
 
 /* 사진 및 영상 라이트박스 */
-.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:64px 16px calc(84px + env(safe-area-inset-bottom,0px))}
-.lightbox img,.lightbox video{max-width:100%;max-height:76dvh;border-radius:12px;object-fit:contain;background:#000}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:56px 16px calc(32px + env(safe-area-inset-bottom,0px))}
+.lightbox img,.lightbox video{max-width:100%;max-height:70dvh;border-radius:12px;object-fit:contain;background:#000}
 .swatch{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);padding:0}
 .swatch.active{border-color:var(--ink);box-shadow:0 0 0 2px #fff inset}
-.lightbox .poster-hint{position:absolute;left:16px;right:70px;top:calc(60px + env(safe-area-inset-top,0px));color:rgba(255,255,255,.88);font-size:12px;line-height:1.55;pointer-events:none}
-.lightbox button.poster-btn{top:calc(16px + env(safe-area-inset-top,0px));left:16px;right:auto;width:auto;height:auto;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;background:rgba(255,255,255,.92);color:#111}
+.lightbox .poster-hint{margin-top:10px;color:rgba(255,255,255,.78);font-size:12px;line-height:1.5;text-align:center;pointer-events:none}
+.lightbox button.poster-btn{margin-top:18px;width:auto;height:auto;border-radius:999px;padding:10px 18px;font-size:13.5px;font-weight:600;background:rgba(255,255,255,.94);color:#111;box-shadow:0 4px 16px rgba(0,0,0,.35);flex-shrink:0}
+.lightbox button.poster-btn:active{transform:scale(.96)}
 .lightbox > button[data-closelb]{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:16px;padding:8px 10px;border-radius:0;background:none;color:#fff;font-size:32px;line-height:1;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.65)}
 .lb-bar{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:16px;right:16px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;z-index:3}
 .lb-bar button,.lb-bar a{padding:10px 15px;border-radius:999px;background:rgba(255,255,255,.92);color:#111;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);box-shadow:0 4px 16px rgba(0,0,0,.3)}
@@ -1312,23 +1313,17 @@ function render(){
     const curSrc = curEntry ? curEntry.src : lightboxMedia.src;
     const lbItem = curId ? items[curId] : null;
     const inner = lightboxMedia.type === "video"
-      ? `<video src="${curSrc}" poster="${lightboxMedia.poster || ""}" controls ${lightboxMedia.pick ? "" : "autoplay"} playsinline></video>`
+      ? `<video src="${curSrc}" ${lightboxMedia.poster ? `poster="${lightboxMedia.poster}"` : ""} controls ${lightboxMedia.pick ? "" : "autoplay"} playsinline preload="metadata"></video>`
       : `<div class="lightbox-stage" id="lbStage"><img src="${curSrc}" alt="" draggable="false"></div>`;
     const posterBtn = (lightboxMedia.type === "video" && curId && !visitor) ? `<button type="button" class="poster-btn" data-setposter>이 장면을 썸네일로</button>` : "";
-    const posterHint = lightboxMedia.pick ? `<div class="poster-hint">영상을 움직여 원하는 장면에서 멈추고 '이 장면을 썸네일로'를 누르세요 ${esc(lightboxMedia.note || "")}<br>다 골랐으면 ×를 눌러 닫으세요</div>` : "";
+    const posterHint = lightboxMedia.pick ? `<div class="poster-hint">영상을 움직여 원하는 장면에서 멈추고 '이 장면을 썸네일로'를 누르세요 ${esc(lightboxMedia.note || "")}</div>` : "";
     const hasMulti = lightboxMedia.type === "image" && list.length > 1;
     const navHtml = hasMulti ? `
       <div class="lb-counter">${idx + 1} / ${list.length}</div>
       <button type="button" class="lb-nav lb-prev" data-lbstep="-1" aria-label="이전 사진">‹</button>
       <button type="button" class="lb-nav lb-next" data-lbstep="1" aria-label="다음 사진">›</button>
     ` : "";
-    let lbActions = "";
-    if(lbItem && lbItem.kind === "v" && view.n === "memo" && !isExhibit() && !visitor){
-      lbActions = `<div class="lb-bar">
-        <button type="button" data-pickposter="${curId}">썸네일 장면 고르기</button>
-      </div>`;
-    }
-    a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}${navHtml}<button data-closelb>×</button>${posterBtn}${posterHint}${lbActions}</div>`);
+    a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}${posterBtn}${posterHint}${navHtml}<button data-closelb>×</button></div>`);
   }
 
   if(view.n === "home") layoutCatGrid();
@@ -1504,96 +1499,32 @@ function createFallbackVideoThumb(){
   return { img: c.toDataURL("image/jpeg", 0.8), r: 0.75, dur: 0, fallback: true };
 }
 
-function extractVideoMeta(blobUrl, mx = 640){
-  /* 썸네일용 프레임 추출: 화면에 붙인 영상에서 여러 시점을 시도하고, 너무 어두운(검은) 프레임은 건너뜀 */
+function extractVideoMeta(blobUrl){
+  /* 자동 프레임 추출 생략: 메타데이터(길이/비율)만 즉시 읽어 지연 없이 추가 */
   return new Promise(resolve => {
+    const fallback = createFallbackVideoThumb();
     const v = document.createElement("video");
-    v.preload = "auto";
+    v.preload = "metadata";
     v.muted = true;
-    v.defaultMuted = true;
     v.playsInline = true;
-    v.setAttribute("muted", "");
-    v.setAttribute("playsinline", "");
-    v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1";
-    document.body.appendChild(v); // iOS 등에서는 문서에 붙어 있어야 프레임이 디코딩되는 경우가 많음
-
-    let finished = false, timer = null, best = null, tried = 0, targets = [0];
-
+    let done = false;
     const finish = res => {
-      if(finished) return;
-      finished = true;
+      if(done) return;
+      done = true;
       clearTimeout(timer);
-      try{ v.pause(); v.removeAttribute("src"); v.load(); v.remove(); }catch(e){}
+      try{ v.removeAttribute("src"); v.load(); }catch(e){}
       resolve(res);
     };
-
-    const sample = () => {
+    v.onloadedmetadata = () => {
       const vw = v.videoWidth || 480, vh = v.videoHeight || 360;
-      const k = Math.min(1, mx / Math.max(vw, vh));
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(vw * k));
-      c.height = Math.max(1, Math.round(vh * k));
-      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
-      // 밝기 검사: 투명(그려지지 않음)이거나 거의 검은 프레임이면 점수가 낮음
-      const t = document.createElement("canvas");
-      t.width = 24; t.height = 24;
-      const tc = t.getContext("2d");
-      tc.drawImage(c, 0, 0, 24, 24);
-      const px = tc.getImageData(0, 0, 24, 24).data;
-      let sum = 0, opaque = 0;
-      for(let i = 0; i < px.length; i += 4){
-        if(px[i + 3] > 200){ opaque++; sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; }
-      }
-      const score = opaque < 288 ? -1 : sum / opaque;
-      return {
-        img: c.toDataURL("image/jpeg", 0.76),
-        r: +(c.height / c.width).toFixed(3),
-        dur: isFinite(v.duration) ? v.duration : 0,
-        score
-      };
+      finish({
+        img: fallback.img,
+        r: +(vh / vw).toFixed(3),
+        dur: isFinite(v.duration) ? v.duration : 0
+      });
     };
-
-    const consider = () => {
-      try{
-        const f = sample();
-        if(f.score >= 0 && (!best || f.score > best.score)) best = f;
-        if(f.score >= 14){ finish(f); return true; }
-      }catch(e){}
-      return false;
-    };
-
-    const next = () => {
-      if(finished) return;
-      if(tried >= targets.length){ finish(best || createFallbackVideoThumb()); return; }
-      const t = targets[tried++];
-      try{
-        if(Math.abs(v.currentTime - t) < 0.01){ if(!consider()) next(); }
-        else v.currentTime = t;
-      }catch(e){ next(); }
-    };
-
-    v.onerror = () => finish(best || createFallbackVideoThumb());
-    v.onseeked = () => { if(!finished && !consider()) next(); };
-    v.onloadeddata = async () => {
-      if(finished) return;
-      const d = isFinite(v.duration) ? v.duration : 0;
-      if(d >= 0.4){
-        const cand = [Math.min(0.3, d / 2), d * 0.1, d * 0.25, d * 0.5, d * 0.75]
-          .map(x => Math.max(0, Math.min(x, d - 0.05)));
-        targets = [...new Set(cand.map(x => +x.toFixed(2)))];
-      }
-      try{ await v.play(); v.pause(); }catch(e){} // 첫 프레임을 확실히 디코딩시키는 용도(음소거)
-      next();
-    };
-
-    timer = setTimeout(() => {
-      if(best){ finish(best); return; }
-      try{
-        if(v.readyState >= 2 && v.videoWidth > 0){ const f = sample(); if(f.score >= 0){ finish(f); return; } }
-      }catch(e){}
-      finish(createFallbackVideoThumb());
-    }, 6000);
-
+    v.onerror = () => finish(fallback);
+    const timer = setTimeout(() => finish(fallback), 800);
     v.src = blobUrl;
   });
 }
@@ -2004,7 +1935,7 @@ function paHtml(){
   const delLabel = isVid ? "영상 삭제" : (isYt ? "유튜브 링크 삭제" : "사진 삭제");
   return `<div class="sh" data-cno>
     <div>
-      ${isVid ? `<div class="btns"><button class="p" data-playv="${pa}">▶ 영상 재생</button></div><div class="btns"><button data-pickposter="${pa}">🖼 썸네일 장면 고르기</button></div>`
+      ${isVid ? `<div class="btns"><button class="p" data-playv="${pa}">▶ 영상 재생</button></div>`
         : isYt ? `<div class="btns"><a class="p" href="${esc(media.url)}" target="_blank" rel="noopener noreferrer">↗ YouTube 열기</a></div>`
         : `<div class="btns"><button data-lb="${media ? media.img : ""}">사진 크게 보기</button></div>`}
       <div class="btns"><button data-thumb>${items[view.id].type === "cal" ? "카드 " : ""}대표 썸네일${cur ? " 해제" : "로 설정"}</button></div>
@@ -2278,9 +2209,22 @@ function layoutPhotos(){
     ph.style.setProperty("--ph-h", finalH + "px");
   });
 }
+function warmMemoVideos(){
+  if(view.n !== "memo" || !view.id) return;
+  Object.entries(items).forEach(([k, v]) => {
+    if(v && v.kind === "v" && v.m === view.id && !videoUrlCache.has(k)){
+      idbGetRecord("videos", k).then(blob => {
+        if(blob && !videoUrlCache.has(k)){
+          videoUrlCache.set(k, URL.createObjectURL(blob));
+        }
+      });
+    }
+  });
+}
 function afterMemo(){
   document.querySelectorAll(".bk textarea").forEach(grow);
   layoutPhotos();
+  warmMemoVideos();
   if(pf){ const t = document.querySelector(`[data-bi="${pf.i}"]`); if(t){ t.focus(); try{ t.setSelectionRange(pf.p, pf.p); }catch(e){} } pf = null; }
 }
 
@@ -2885,15 +2829,13 @@ document.addEventListener("change", async e => {
     const dayVal = e.target.dataset.vd ?? (selDay || "");
     const files = [...e.target.files];
     e.target.value = "";
-    let added = 0, fb = 0;
-    const newIds = [];
+    let added = 0;
     for(const f of files){
       try{
         const vidId = uid();
         const blobUrl = URL.createObjectURL(f);
         videoUrlCache.set(vidId, blobUrl);
-        const meta = await extractVideoMeta(blobUrl, 640);
-        if(meta.fallback) fb++;
+        const meta = await extractVideoMeta(blobUrl);
         idbPutRecord("videos", vidId, f);
         save(vidId, {
           kind:"v",
@@ -2905,14 +2847,13 @@ document.addEventListener("change", async e => {
           tempUrl:blobUrl,
           u:Date.now()
         });
-        added++; newIds.push(vidId);
+        added++;
       }catch(err){
         toast("영상을 불러오는 중 오류가 발생했습니다");
       }
     }
-    if(added) toast(`영상 ${added}개가 추가되었습니다` + (fb ? " · 썸네일을 자동으로 만들지 못했어요. 영상을 재생해 원하는 장면에서 '이 장면을 썸네일로'를 눌러 주세요" : ""));
+    if(added) toast(`영상 ${added}개가 추가되었습니다`);
     render();
-    if(newIds.length){ posterQueue = newIds.slice(); posterTotal = newIds.length; openNextPoster(); }
   }
   else if(e.target.id === "bgFile" && e.target.files[0]){
     const { img } = await shrink(e.target.files[0], 960);
