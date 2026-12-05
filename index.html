@@ -58,18 +58,18 @@ body.visitor .mode-pill{pointer-events:none}
   position:sticky;
   top:calc(env(safe-area-inset-top,0px) + 48px);
   z-index:15;
-  background:rgba(255,255,255,.55);
+  background:rgba(255,255,255,.22);
   backdrop-filter:blur(12px);
   -webkit-backdrop-filter:blur(12px);
-  border-bottom:1px solid rgba(232,232,232,.45);
+  border-bottom:1px solid rgba(232,232,232,.2);
   padding:10px 16px;
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:8px;
 }
-.home-top{position:-webkit-sticky;position:sticky;top:calc(env(safe-area-inset-top,0px) + 48px);z-index:15;background:rgba(255,255,255,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.folder-top-nav{background:rgba(255,255,255,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.home-top{position:-webkit-sticky;position:sticky;top:calc(env(safe-area-inset-top,0px) + 48px);z-index:15;background:rgba(255,255,255,.22);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.folder-top-nav{background:rgba(255,255,255,.22);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .top-nav.home-nav{position:static;border-bottom:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .nav-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
 .nav-back{font-size:26px;line-height:1;padding:6px 10px 6px 0;min-width:34px;color:var(--ink)}
@@ -577,7 +577,7 @@ body.authboot #shell{visibility:hidden}
 body.lb-open #accountStrip{visibility:hidden}
 #bootLoading{display:none;position:fixed;inset:0;z-index:1;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
 body.authboot #bootLoading{display:flex}
-#accountStrip{position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:min(480px,100vw);z-index:25;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.76);border-bottom:1px solid rgba(232,232,232,.7);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);cursor:pointer}
+#accountStrip{position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:min(480px,100vw);z-index:25;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.4);border-bottom:1px solid rgba(232,232,232,.25);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);cursor:pointer}
 .acct-leading{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
 .acct-menu-icon{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;font-size:20px;line-height:1;color:var(--ink);flex-shrink:0;padding:0}
 .acct-menu-icon:active{background:rgba(0,0,0,.06)}
@@ -611,6 +611,31 @@ body.authboot #bootLoading{display:flex}
 #idHint.ok{color:#1a8f4a}#idHint.err{color:var(--danger)}
 #authMsg{font-size:13px;white-space:pre-wrap;margin-top:10px;color:#555}
 #authMsg.err{color:var(--danger)}
+
+/* 사진 변경 버튼 */
+.pw-edit{bottom:8px;right:44px;width:auto;min-width:30px;padding:0 11px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(17,17,17,.68);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 6px rgba(0,0,0,.28)}
+.pw-edit:active{background:rgba(17,17,17,.9)}
+/* 메모 구분선 */
+.memo-tools{overflow-x:auto;scrollbar-width:none}
+.memo-tools::-webkit-scrollbar{display:none}
+.hr-ico{display:block;width:18px;height:0;border-top:2px solid var(--ink);border-radius:2px}
+.bk.hr-bk{align-items:center;min-height:30px;margin:4px 0}
+.memo-hr{flex:1;height:0;margin:0;border:0;border-top:1.5px solid #c9c9ce}
+.hr-x{width:28px;height:28px;border-radius:50%;flex-shrink:0;color:var(--muted);font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.hr-x:active{background:var(--surface)}
+/* 사진 순서 선택 시트 */
+.ordsh{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:flex-end;justify-content:center;z-index:40}
+.ordsh>div{background:var(--card);width:min(480px,100%);max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 20px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:13px}
+.ordsh h3{margin:0;font-size:18px;font-weight:700}
+.ord-help{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+.ord-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ord-item{position:relative;aspect-ratio:1;padding:0;border-radius:12px;overflow:hidden;border:2px solid transparent;background:#18181b}
+.ord-item img{width:100%;height:100%;object-fit:cover;display:block;opacity:.5}
+.ord-item.on{border-color:var(--ink)}
+.ord-item.on img{opacity:1}
+.ord-no{position:absolute;top:6px;left:6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:none;align-items:center;justify-content:center}
+.ord-item.on .ord-no{display:inline-flex}
+.ordsh .btns button[disabled]{opacity:.4}
 </style>
 </head>
 <body class="authboot">
@@ -677,6 +702,7 @@ body.authboot #bootLoading{display:flex}
 </div>
 <input type="file" id="bgFile" accept="image/*" hidden>
 <input type="file" id="importFile" accept="application/json" hidden>
+<input type="file" id="repFile" accept="image/*" hidden>
 
 <script>
 /* 배경 변경과 형광펜이 함께 쓰는 기본 색 목록 */
@@ -1358,6 +1384,7 @@ function render(){
     a.insertAdjacentHTML("beforeend", sheetHtml());
     if(sheet.rawImg && !(sheet.kind === "bg" && sheet.mode === "color")) initCropPreview();
   }
+  if(ordSheet && view.n === "memo") a.insertAdjacentHTML("beforeend", ordSheetHtml());
   if(ytSheet && view.n === "memo") a.insertAdjacentHTML("beforeend", ytSheetHtml());
   if(catMenu !== null) a.insertAdjacentHTML("beforeend", catMenuHtml());
   if(pa && view.n === "memo") a.insertAdjacentHTML("beforeend", paHtml());
@@ -1495,7 +1522,7 @@ function renderMemo(a){
     <div class="top-nav">
       <div class="nav-left">
         <button class="nav-back" data-back aria-label="뒤로"><span class="ic ic-back" aria-hidden="true"></span></button>
-        ${editable && m.type !== "cal" ? `<div class="memo-tools"><button class="icon-btn" data-chk title="체크리스트"><span class="ic ic-chk" aria-hidden="true"></span></button>${richToolbarHtml()}</div>` : ""}
+        ${editable && m.type !== "cal" ? `<div class="memo-tools"><button class="icon-btn" data-chk title="체크리스트"><span class="ic ic-chk" aria-hidden="true"></span></button><button class="icon-btn" data-hr title="구분선" aria-label="구분선 넣기"><span class="hr-ico" aria-hidden="true"></span></button>${richToolbarHtml()}</div>` : ""}
       </div>
       <div class="nav-actions">
         ${editable ? `<button class="icon-btn" data-opt title="카드 표시 및 공개 설정"><span class="ic ic-more" aria-hidden="true"></span></button>` : ""}
@@ -1703,6 +1730,32 @@ function nearestRatio(w, h){
 const mediaOutW = (maxSide, r) => r >= 1 ? maxSide : Math.round(maxSide * r);
 
 let photoQueue = [];
+let ordSheet = null, repId = null;
+function ordSheetHtml(){
+  const s = ordSheet, n = s.files.length, done = s.order.length === n;
+  return `<div class="ordsh"><div>
+    <h3>사진 순서 정하기</h3>
+    <p class="ord-help">넣고 싶은 순서대로 사진을 눌러 주세요. 다시 누르면 선택이 취소돼요. (${s.order.length}/${n})</p>
+    <div class="ord-grid">${s.files.map((f, i) => {
+      const pos = s.order.indexOf(i);
+      return `<button type="button" class="ord-item${pos >= 0 ? " on" : ""}" data-ordtap="${i}" aria-label="${i + 1}번째 사진"><img src="${s.thumbs[i]}" alt=""><span class="ord-no">${pos >= 0 ? pos + 1 : ""}</span></button>`;
+    }).join("")}</div>
+    <div class="btns">
+      <button type="button" data-ordcancel>취소</button>
+      <button type="button" data-ordreset>다시 선택</button>
+    </div>
+    <div class="btns">
+      <button type="button" data-ordkeep>선택한 목록 순서대로</button>
+      <button type="button" class="p" data-ordok ${done ? "" : "disabled"}>다음</button>
+    </div>
+  </div></div>`;
+}
+function startOrdQueue(order){
+  const o = ordSheet; ordSheet = null;
+  if(!o) return;
+  photoQueue = order.map((fi, k) => ({ file:o.files[fi], memo:o.memo, day:o.day, idx:k + 1, total:order.length }));
+  openNextPhotoSheet();
+}
 async function openNextPhotoSheet(){
   const next = photoQueue.shift();
   if(!next){ render(); return; }
@@ -1822,6 +1875,10 @@ document.addEventListener("keydown", e => {
 
 applyBg();
     toast(s.rawImg ? "배경 이미지가 적용되었습니다" : "배경 이미지를 제거했습니다");
+  } else if(s.replaceId && items[s.replaceId]){
+    save(s.replaceId, { ...items[s.replaceId], img:out, r:+(1 / ratioNum(s.ratio)).toFixed(3) });
+    sheet = null; cropLoadedImg = null;
+    toast("사진을 변경했습니다");
   } else {
     save(uid(), { kind:"p", m:s.memo, d:s.day, img:out, r:+(1 / ratioNum(s.ratio)).toFixed(3), u:Date.now() });
     sheet = null; cropLoadedImg = null;
@@ -1842,7 +1899,7 @@ function sheetHtml(){
   const s = sheet;
   const media = s.kind === "bg" || s.kind === "photo";
   const title = s.kind === "bg" ? "배경 변경"
-    : s.kind === "photo" ? `사진 크기 조절${s.total > 1 ? ` (${s.idx}/${s.total})` : ""}`
+    : s.kind === "photo" ? (s.replaceId ? "사진 변경" : `사진 크기 조절${s.total > 1 ? ` (${s.idx}/${s.total})` : ""}`)
     : (s.id ? "카테고리 수정" : "카테고리 추가");
   const colorMode = s.kind === "bg" && s.mode === "color";
   const modeBlock = s.kind !== "bg" ? "" : `<div><label>배경 종류</label><div class="crop-tools"><button type="button" data-bgmode="image" class="${colorMode ? "" : "active"}">사진</button><button type="button" data-bgmode="color" class="${colorMode ? "active" : ""}">단색</button></div></div>`;
@@ -2237,7 +2294,7 @@ function blks(m){
   return m.blocks;
 }
 function plain(m){
-  return blks(m).map(b => (b.t === "c" ? (b.d ? "☑ " : "☐ ") : "") + b.x).join("\n").trim();
+  return blks(m).map(b => b.t === "h" ? "──────" : (b.t === "c" ? (b.d ? "☑ " : "☐ ") : "") + b.x).join("\n").trim();
 }
 function safeRichHTML(html){
   const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
@@ -2285,12 +2342,12 @@ function blocksHtml(m){
   const bs = blks(m);
   const toolbar = "";
   if(isExhibit()){
-    return `${toolbar}<div id="bl">${bs.map(b => `<div class="bk${b.t === "c" && b.d ? " dd" : ""}">
+    return `${toolbar}<div id="bl">${bs.map(b => b.t === "h" ? `<div class="bk hr-bk"><hr class="memo-hr"></div>` : `<div class="bk${b.t === "c" && b.d ? " dd" : ""}">
       ${b.t === "c" ? `<span class="ck${b.d ? " on" : ""}" style="cursor:default">${b.d ? "✓" : ""}</span>` : ""}
       <div class="ro-line" style="white-space:pre-wrap">${b.html ? safeRichHTML(b.html) : (b.x === "" ? "&nbsp;" : esc(b.x))}</div>
     </div>`).join("")}</div>`;
   }
-  return `${toolbar}<div id="bl">${bs.map((b, i) => `<div class="bk${b.t === "c" && b.d ? " dd" : ""}">
+  return `${toolbar}<div id="bl">${bs.map((b, i) => b.t === "h" ? `<div class="bk hr-bk"><hr class="memo-hr"><button type="button" class="hr-x" data-hrdel="${i}" aria-label="구분선 삭제">×</button></div>` : `<div class="bk${b.t === "c" && b.d ? " dd" : ""}">
     ${b.t === "c" ? `<button class="ck${b.d ? " on" : ""}" data-ck="${i}">${b.d ? "✓" : ""}</button>` : ""}
     ${b.t === "c" ? `<div class="rich-editor" contenteditable="true" data-bi="${i}" style="white-space:pre-wrap">${richValue(b)}</div>` : `<div class="rich-editor" contenteditable="true" data-bi="${i}" data-placeholder="${bs.length === 1 ? "내용을 입력하세요" : ""}" style="white-space:pre-wrap">${richValue(b)}</div>`}
   </div>`).join("")}</div>`;
@@ -2440,6 +2497,11 @@ document.addEventListener("keydown", e => {
     flushEditor();
     const bs = blks(m), b = bs[i];
     if(b.t === "c"){ e.preventDefault(); b.t = "t"; pf = {i, p:0}; }
+    else if(i > 0 && bs[i-1].t === "h"){
+      e.preventDefault();
+      bs.splice(i-1, 1);
+      pf = {i:i-1, p:0};
+    }
     else if(i > 0){
       e.preventDefault();
       const pv = bs[i-1];
@@ -2495,6 +2557,7 @@ function photos(id, d){
       ${!editable && isYt ? `<a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" style="display:block">${imgEl}</a>` : imgEl}
       ${editable ? `<button type="button" class="pw-btn pw-star${isThumb ? " on" : ""}" data-lbthumb="${k}" title="카드 대표 썸네일">${isThumb ? "★" : "☆"}</button>` : ""}
       ${editable && isCal ? `<button type="button" class="pw-btn pw-cal${isDayThumb ? " on" : ""}" data-lbdthumb="${k}" title="날짜 칸 사진으로 설정"><span class="ic ic-cal" aria-hidden="true"></span></button>` : ""}
+      ${editable && !isVid && !isYt ? `<button type="button" class="pw-btn pw-edit" data-chgp="${k}" title="사진 변경" aria-label="사진 변경">변경</button>` : ""}
       ${editable ? `<button type="button" class="pw-btn pw-del" data-delp="${k}" title="삭제" aria-label="삭제"><span class="ic ic-trash" aria-hidden="true"></span></button>` : ""}
       ${isVid ? `<span class="vbadge">▶${v.dur ? " " + fmtDur(v.dur) : ""}</span>` : ""}
       ${isYt ? `<a class="ytlink" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" title="${esc(v.url)}"><span class="ytdot">▶</span><span>${esc(v.label || "YouTube 열기")} ↗</span></a>` : ""}
@@ -2527,7 +2590,7 @@ document.addEventListener("click", async e => {
   if(noClick){ noClick = false; return; }
   if(e.target.closest("a.ytlink")) return;
 
-  const t = e.target.closest("[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbstep],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],.sh");
+  const t = e.target.closest("[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-ordtap],[data-ordreset],[data-ordkeep],[data-ordok],[data-ordcancel],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbstep],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],.sh");
   if(!t) return;
   const d = t.dataset;
 
@@ -2752,6 +2815,54 @@ document.addEventListener("click", async e => {
       : (item && item.kind === "yt" ? "이 유튜브 링크를 삭제할까요?" : "이 사진을 삭제할까요?");
     cf = { m:msg, fn:() => del(pid) };
   }
+  else if(d.chgp){
+    repId = d.chgp;
+    const ri = $("#repFile");
+    if(ri){ ri.value = ""; ri.click(); }
+    return;
+  }
+  else if(d.hr !== undefined){
+    flushEditor();
+    const m = items[view.id];
+    if(!m) return;
+    const bs = blks(m);
+    const at = (lf && lf.id === view.id && bs[lf.i]) ? lf.i : bs.length - 1;
+    const cur = bs[at];
+    let focusAt;
+    if(cur && cur.t === "t" && !cur.x){
+      bs.splice(at, 0, { t:"h" });
+      focusAt = at + 1;
+    } else {
+      bs.splice(at + 1, 0, { t:"h" });
+      if(!bs[at + 2] || bs[at + 2].t === "h") bs.splice(at + 2, 0, { t:"t", x:"" });
+      focusAt = at + 2;
+    }
+    pf = { i:focusAt, p:0 }; lf = null;
+    m.text = plain(m); m.u = Date.now(); persist();
+  }
+  else if(d.hrdel !== undefined){
+    flushEditor();
+    const m = items[view.id];
+    if(!m) return;
+    const bs = blks(m), i = +d.hrdel;
+    if(bs[i] && bs[i].t === "h"){
+      bs.splice(i, 1);
+      if(!bs.length) bs.push({ t:"t", x:"" });
+      lf = null;
+      m.text = plain(m); m.u = Date.now(); persist();
+    }
+  }
+  else if(d.ordtap !== undefined && ordSheet){
+    const oi = +d.ordtap, op2 = ordSheet.order.indexOf(oi);
+    if(op2 >= 0) ordSheet.order.splice(op2, 1); else ordSheet.order.push(oi);
+  }
+  else if(d.ordreset !== undefined && ordSheet){ ordSheet.order = []; }
+  else if(d.ordkeep !== undefined && ordSheet){ startOrdQueue(ordSheet.files.map((_, i) => i)); return; }
+  else if(d.ordok !== undefined && ordSheet){
+    if(ordSheet.order.length === ordSheet.files.length) startOrdQueue(ordSheet.order.slice());
+    return;
+  }
+  else if(d.ordcancel !== undefined){ ordSheet = null; }
   else if(d.ck !== undefined){
     flushEditor();
     const m = items[view.id], b = blks(m)[+d.ck];
@@ -2759,7 +2870,7 @@ document.addEventListener("click", async e => {
   }
   else if(d.chk !== undefined){
     flushEditor();
-    const m = items[view.id], bs = blks(m), has = lf && lf.id === view.id && bs[lf.i];
+    const m = items[view.id], bs = blks(m), has = lf && lf.id === view.id && bs[lf.i] && bs[lf.i].t !== "h";
     const i = has ? lf.i : bs.length - 1, b = bs[i];
     if(has || (b.t === "t" && !b.x)){ b.t = b.t === "c" ? "t" : "c"; b.d = false; pf = { i, p:b.x.length }; }
     else { bs.push({ t:"c", x:"", d:false }); pf = { i:bs.length - 1, p:0 }; }
@@ -3000,8 +3111,32 @@ document.addEventListener("change", async e => {
     const pdDay = e.target.dataset.pd ?? (selDay || "");
     const picked = [...e.target.files];
     e.target.value = "";
-    photoQueue = picked.map((f, i) => ({ file:f, memo:view.id, day:pdDay, idx:i + 1, total:picked.length }));
-    await openNextPhotoSheet();
+    if(picked.length > 1){
+      toast("사진을 불러오는 중…");
+      const thumbs = await Promise.all(picked.map(f => shrink(f, 240).then(x => x.img).catch(() => "")));
+      ordSheet = { files:picked, thumbs, order:[], memo:view.id, day:pdDay };
+      render();
+    } else {
+      photoQueue = picked.map((f, i) => ({ file:f, memo:view.id, day:pdDay, idx:i + 1, total:picked.length }));
+      await openNextPhotoSheet();
+    }
+  }
+  else if(e.target.id === "repFile" && e.target.files[0]){
+    const rf = e.target.files[0];
+    e.target.value = "";
+    const rid = repId; repId = null;
+    const rit = rid && items[rid];
+    if(!rit || rit.kind !== "p") return;
+    flushEditor();
+    try{
+      const { img, r } = await shrink(rf, 1200);
+      cropLoadedImg = null;
+      photoQueue = [];
+      sheet = { kind:"photo", rawImg:img, img:"", ratio:nearestRatio(1, r), crop:{ rot:0, zoom:1, ox:0, oy:0 }, memo:rit.m, day:rit.d, idx:1, total:1, replaceId:rid };
+      render();
+    }catch(err){
+      toast("사진을 불러오지 못했습니다");
+    }
   }
   else if(e.target.classList.contains("vi") && e.target.files.length){
     flushEditor();
@@ -3366,7 +3501,7 @@ function cleanItem(v) {
     o.kind = 'm'; o.f = idOrEmpty(v.f);
     o.type = v.type === 'cal' ? 'cal' : 'note';
     o.title = clip(v.title, 500); o.text = clip(v.text, 300000);
-    if (Array.isArray(v.blocks)) o.blocks = v.blocks.slice(0, 3000).map(b => ({ t: (b && b.t === 'c') ? 'c' : 't', x: clip(b && b.x, 100000), d: !!(b && b.d), html: (b && typeof b.html === 'string') ? safeRichHTML(clip(b.html, 200000)) : undefined }));
+    if (Array.isArray(v.blocks)) o.blocks = v.blocks.slice(0, 3000).map(b => ({ t: (b && b.t === 'c') ? 'c' : (b && b.t === 'h') ? 'h' : 't', x: clip(b && b.x, 100000), d: !!(b && b.d), html: (b && typeof b.html === 'string') ? safeRichHTML(clip(b.html, 200000)) : undefined }));
     if (v.days && typeof v.days === 'object') {
       o.days = {};
       for (const [k, t] of Object.entries(v.days)) if (SAFE_DAY.test(k)) o.days[k] = clip(t, 20000);
@@ -3462,7 +3597,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- 방문자(읽기 전용) 방어: 편집 동작이 어떤 경로로든 실행되지 않도록 차단 ---------- */
-const MUTATING = '[data-newf],[data-editf],[data-delcat],[data-togglecatpub],[data-catmenu],[data-newm],[data-delm],[data-delp],[data-delf],[data-addyt],[data-ytok],[data-ytdel],[data-bgbtn],[data-import],[data-reset],[data-chk],[data-ck],[data-opt],[data-pa],[data-thumb],[data-dthumb],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-tg],[data-tgpub],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-noimg],[data-setposter],[data-pickposter]';
+const MUTATING = '[data-newf],[data-editf],[data-delcat],[data-togglecatpub],[data-catmenu],[data-newm],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-delf],[data-addyt],[data-ytok],[data-ytdel],[data-bgbtn],[data-import],[data-reset],[data-chk],[data-ck],[data-opt],[data-pa],[data-thumb],[data-dthumb],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-tg],[data-tgpub],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-noimg],[data-setposter],[data-pickposter]';
 document.addEventListener('click', e => {
   if (visitor && e.target.closest && e.target.closest(MUTATING) && !e.target.closest('#authGate')) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
