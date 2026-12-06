@@ -2617,6 +2617,19 @@ document.addEventListener("click", async e => {
   if(noClick){ noClick = false; return; }
   if(e.target.closest("a.ytlink")) return;
 
+  // 다중 선택 모드에서는 카드 내부의 일반 영역을 우선 선택 처리한다.
+  // 카드 안쪽의 메뉴 버튼·링크·입력 요소는 기존 동작을 유지한다.
+  if(multiMode){
+    const card = e.target.closest(".m[data-memo]");
+    if(card && !e.target.closest("button,a,input,textarea,select,video")){
+      const memoId = card.dataset.memo;
+      if(multiSelected.has(memoId)) multiSelected.delete(memoId);
+      else multiSelected.add(memoId);
+      render();
+      return;
+    }
+  }
+
   const t = e.target.closest("[data-togglemulti],[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-ordtap],[data-ordreset],[data-ordkeep],[data-ordok],[data-ordcancel],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbstep],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],[data-cancelmulti],[data-deletemulti],.sh");
   if(!t) return;
   const d = t.dataset;
