@@ -263,6 +263,7 @@ body.visitor .mode-pill{pointer-events:none}
   transition:background .15s;
 }
 .new-bar button:active{background:#ececee}
+.folder-sort-btn{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;padding:8px 10px;border-radius:9px;white-space:nowrap}.folder-sort-btn:active{background:var(--soft)}
 .folder-actions{gap:8px}
 .folder-add-wrap{position:relative;display:flex;align-items:center}
 .folder-plus{width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:300;line-height:1;border-radius:12px;color:var(--ink)}
@@ -371,6 +372,13 @@ body.visitor .mode-pill{pointer-events:none}
 .rich-editor:focus{outline:none;box-shadow:none}
 .rich-editor:empty:before{content:attr(data-placeholder);color:var(--muted)}
 .rich-editor [style*="color"]{font-weight:inherit}
+.rich-editor a,.ro-line a{color:var(--blue);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.m.multi-selected{border-color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);background:#f7f7f7}
+.m.multi-selected:after{content:"✓";position:absolute;right:10px;top:10px;width:23px;height:23px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;z-index:3}
+.multi-select-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.92);position:sticky;top:0;z-index:14;backdrop-filter:blur(12px)}
+.multi-select-bar .count{font-size:13px;font-weight:600}
+.multi-select-bar button{font-size:13px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.multi-select-bar button.danger{color:var(--danger);border-color:#f0cccc}
 .bk.dd textarea,.bk.dd .ro-line{color:var(--muted);text-decoration:line-through}
 .ck{width:22px;height:22px;border-radius:50%;border:1.8px solid #bbb;margin-top:5px;flex:none;color:#fff;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center}
 .ck.on{background:var(--ink);border-color:var(--ink)}
@@ -1411,6 +1419,7 @@ function render(){
     a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}${posterBtn}${posterHint}${navHtml}<button data-closelb aria-label="닫기"><span class="ic ic-x" aria-hidden="true"></span></button></div>`);
   }
 
+  if(view.n !== "folder"){ multiMode = false; reorderMode = false; multiSelected.clear(); }
   if(view.n === "home") layoutCatGrid();
   if(view.n === "folder") layoutGrid();
   if(view.n !== "memo"){ op = false; ytSheet = null; }
@@ -1463,7 +1472,7 @@ function renderFolder(a){
   if(!f){ view = {n:"home"}; return render(); }
   const editable = !isExhibit();
   const list = memos(view.id);
-  const ms = list.map(([id, v]) => `<div class="m ${v.w || v.type === "cal" ? "w" : ""}" data-memo="${id}">${cardIn(id, v)}</div>`).join("");
+  const ms = list.map(([id, v]) => `<div class="m ${v.w || v.type === "cal" ? "w" : ""} ${multiSelected.has(id) ? "multi-selected" : ""}" data-memo="${id}">${cardIn(id, v)}</div>`).join("");
 
   a.innerHTML = `
     <div class="top-nav folder-top-nav">
@@ -1472,10 +1481,11 @@ function renderFolder(a){
         <h1 class="nav-title">${esc(f.n)}</h1>
       </div>
       <div class="nav-actions folder-actions">
-        ${editable ? `<div class="folder-add-wrap"><button class="folder-plus" data-addmenu aria-label="메모 추가" aria-expanded="false"><span class="ic ic-plus" aria-hidden="true"></span></button><div class="add-menu" data-addchoices hidden><button data-newm="note">일반 메모</button><button data-newm="cal">캘린더</button></div></div>` : ""}
+        ${editable ? `<button type="button" class="folder-sort-btn" data-sortmemo>${reorderMode ? "정렬 완료" : "정렬"}</button><div class="folder-add-wrap"><button class="folder-plus" data-addmenu aria-label="메모 추가" aria-expanded="false"><span class="ic ic-plus" aria-hidden="true"></span></button><div class="add-menu" data-addchoices hidden><button data-newm="note">일반 메모</button><button data-newm="cal">캘린더</button></div></div>` : ""}
       </div>
     </div>
     ${f.desc ? `<div class="cat-subbar"><span class="cat-desc-text">${esc(f.desc)}</span></div>` : ""}
+    ${multiMode ? `<div class="multi-select-bar"><span class="count">${multiSelected.size}개 선택</span><div style="display:flex;gap:6px"><button type="button" data-cancelmulti>취소</button><button type="button" class="danger" data-deletemulti>선택 삭제</button></div></div>` : ""}
     <div class="memo-grid">${ms || `<div class="empty-msg">${editable ? "새 메모를 추가해 기록을 시작해 보세요." : "전시된 기록이 아직 없습니다."}</div>`}</div>
   `;
 }
@@ -2211,17 +2221,49 @@ function endCatDrag(){
 document.addEventListener("pointerup", endCatDrag);
 document.addEventListener("pointercancel", endCatDrag);
 
-/* 카테고리 내부 메모 카드 길게 눌러 드래그 정렬 */
+/* 정렬 모드에서는 메모 카드를 드래그해 순서 변경 */
 document.addEventListener("pointerdown", e => {
+  if(!reorderMode || view.n !== "folder" || isExhibit() || sheet || cf) return;
   const c = e.target.closest(".m[data-memo]");
-  if(!c || view.n !== "folder" || isExhibit() || sheet || cf || e.target.closest("textarea,input,button")) return;
+  if(!c || e.target.closest("textarea,input,button,a")) return;
   mg = { c, id:c.dataset.memo, x0:e.clientX, y0:e.clientY, px:e.clientX, py:e.clientY, on:false, cool:0 };
-  mg.t = setTimeout(startM, 350);
+  mg.t = setTimeout(startM, 180);
 });
 document.addEventListener("pointermove", e => {
   if(!mg) return;
   mg.px = e.clientX; mg.py = e.clientY;
   if(!mg.on && Math.hypot(e.clientX - mg.x0, e.clientY - mg.y0) > 14){ clearTimeout(mg.t); mg = null; }
+});
+document.addEventListener("touchmove", e => { if(mg && mg.on) e.preventDefault(); }, {passive:false});
+
+/* 메모 카드를 길게 눌러 다중 선택 모드 진입 */
+document.addEventListener("pointerdown", e => {
+  const c = e.target.closest(".m[data-memo]");
+  if(!c || view.n !== "folder" || isExhibit() || sheet || cf || e.target.closest("textarea,input,button,a")) return;
+  if(multiMode || reorderMode) return;
+  multiPress = { c, id:c.dataset.memo, x:e.clientX, y:e.clientY, timer:null, fired:false };
+  multiPress.timer = setTimeout(() => {
+    if(!multiPress) return;
+    multiPress.fired = true;
+    multiMode = true;
+    multiSelected = new Set([multiPress.id]);
+    suppressMemoClick = true;
+    navigator.vibrate && navigator.vibrate(18);
+    render();
+  }, 480);
+});
+document.addEventListener("pointermove", e => {
+  if(!multiPress) return;
+  if(Math.hypot(e.clientX - multiPress.x, e.clientY - multiPress.y) > 12){
+    clearTimeout(multiPress.timer);
+    multiPress = null;
+  }
+});
+document.addEventListener("pointerup", () => {
+  if(multiPress){ clearTimeout(multiPress.timer); multiPress = null; }
+});
+document.addEventListener("pointercancel", () => {
+  if(multiPress){ clearTimeout(multiPress.timer); multiPress = null; }
 });
 
 function startM(){
@@ -2298,13 +2340,26 @@ function plain(m){
 }
 function safeRichHTML(html){
   const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
-  const allowed = new Set(["B","STRONG","I","EM","U","SPAN","BR","DIV","P"]);
+  const allowed = new Set(["B","STRONG","I","EM","U","SPAN","BR","DIV","P","A"]);
   const clean = node => {
     [...node.childNodes].forEach(child => {
       if(child.nodeType === 1){
         if(!allowed.has(child.tagName)){ child.replaceWith(...child.childNodes); return; }
         const original = child.getAttribute("style") || "";
+        const originalHref = child.tagName === "A" ? (child.getAttribute("href") || "") : "";
         [...child.attributes].forEach(a => child.removeAttribute(a.name));
+        if(child.tagName === "A"){
+          const href = originalHref;
+          [...child.attributes].forEach(a => child.removeAttribute(a.name));
+          if(/^https?:\/\//i.test(href)){
+            child.setAttribute("href", href);
+            child.setAttribute("target", "_blank");
+            child.setAttribute("rel", "noopener noreferrer");
+          }else{
+            child.replaceWith(...child.childNodes);
+            return;
+          }
+        }
         if(child.tagName === "SPAN"){
           // 서식 색상은 지정한 글자색만 허용
           const match = original.match(/(?:^|;)\s*color\s*:\s*(#[0-9a-f]{3,8}|rgb\([\d\s,]+\)|[a-z]+)/i);
@@ -2328,6 +2383,7 @@ function richToolbarHtml(){
     <button type="button" data-format="bold" aria-label="볼드체"><b>B</b></button>
     <button type="button" data-format="italic" aria-label="이탤릭체"><i>I</i></button>
     <button type="button" data-format="underline" aria-label="밑줄"><u>U</u></button>
+    <button type="button" data-insertlink aria-label="하이퍼링크" title="링크 삽입">↗</button>
     <button type="button" data-hltoggle aria-label="형광펜" title="형광펜"><span class="hl-ico">A</span></button>
   </div>`;
 }
@@ -2424,6 +2480,7 @@ function layoutGrid(order, drag){
   return { pos };
 }
 addEventListener("resize", () => {
+  if(view.n !== "folder"){ multiMode = false; reorderMode = false; multiSelected.clear(); }
   if(view.n === "home") layoutCatGrid();
   if(view.n === "folder") layoutGrid();
   if(view.n === "memo"){ layoutPhotos(); const ti = document.getElementById("ti"); if(ti) grow(ti); }
@@ -2590,11 +2647,16 @@ document.addEventListener("click", async e => {
   if(noClick){ noClick = false; return; }
   if(e.target.closest("a.ytlink")) return;
 
-  const t = e.target.closest("[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-ordtap],[data-ordreset],[data-ordkeep],[data-ordok],[data-ordcancel],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbstep],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],.sh");
+  const t = e.target.closest("[data-sortmemo],[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-ordtap],[data-ordreset],[data-ordkeep],[data-ordok],[data-ordcancel],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbstep],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],[data-cancelmulti],[data-deletemulti],.sh");
   if(!t) return;
   const d = t.dataset;
 
-  if(d.addmenu !== undefined){
+  if(d.sortmemo !== undefined){
+    reorderMode = !reorderMode;
+    multiMode = false; multiSelected.clear();
+    toast(reorderMode ? "메모를 드래그해 순서를 변경하세요" : "메모 정렬을 마쳤습니다");
+  }
+  else if(d.addmenu !== undefined){
     const menu = t.parentElement.querySelector("[data-addchoices]");
     if(menu){ menu.hidden = !menu.hidden; t.setAttribute("aria-expanded", String(!menu.hidden)); }
     return;
@@ -2785,8 +2847,26 @@ document.addEventListener("click", async e => {
     view = { n:"memo", id:memoId, f:(memoObj && memoObj.f) || view.id };
     selDay = d.miniday;
   }
+  else if(d.cancelmulti !== undefined){
+    multiMode = false; multiSelected.clear();
+  }
+  else if(d.deletemulti !== undefined){
+    const ids = [...multiSelected].filter(id => items[id] && items[id].kind === "m");
+    if(!ids.length){ multiMode = false; multiSelected.clear(); }
+    else cf = { m:`선택한 메모 ${ids.length}개를 삭제할까요?`, fn:() => {
+      ids.forEach(id => delMemo(id));
+      multiMode = false; multiSelected.clear();
+      toast(`${ids.length}개의 메모를 삭제했습니다`);
+    }};
+  }
   else if(d.memo){
+    if(suppressMemoClick){ suppressMemoClick = false; return; }
     const memoId = d.memo;
+    if(multiMode){
+      if(multiSelected.has(memoId)) multiSelected.delete(memoId); else multiSelected.add(memoId);
+      if(!multiSelected.size) multiMode = false;
+      return;
+    }
     const memoObj = items[memoId];
     view = { n:"memo", id:memoId, f:(memoObj && memoObj.f) || view.id };
     selDay = null;
@@ -3283,6 +3363,11 @@ applyBg(); view = { n:"home" }; render();
 
 // 글씨 서식 도구: 선택 영역에만 적용하고 메모 데이터에 즉시 저장
 let richSelection = null;
+let multiMode = false;
+let reorderMode = false;
+let multiSelected = new Set();
+let multiPress = null;
+let suppressMemoClick = false;
 document.addEventListener("selectionchange", () => {
   const sel = window.getSelection();
   if(sel && sel.rangeCount && sel.anchorNode){
@@ -3293,6 +3378,33 @@ document.addEventListener("selectionchange", () => {
 document.addEventListener("mousedown", e => { if(e.target.closest(".rich-toolbar button")) e.preventDefault(); });
 document.addEventListener("click", e => {
   const btn = e.target.closest(".rich-toolbar button");
+  if(btn && btn.dataset.insertlink !== undefined){
+    const selectedNode = richSelection && richSelection.startContainer;
+    const selectedEl = selectedNode && (selectedNode.nodeType === 1 ? selectedNode : selectedNode.parentElement);
+    const editor = selectedEl && selectedEl.closest ? selectedEl.closest(".rich-editor[contenteditable=true]") : document.querySelector(".rich-editor[contenteditable=true]");
+    if(!editor) return;
+    editor.focus();
+    const sel = window.getSelection();
+    if(richSelection && sel){ sel.removeAllRanges(); sel.addRange(richSelection); }
+    const raw = window.prompt("연결할 URL을 입력하세요. (https:// 포함)");
+    if(!raw) return;
+    let url;
+    try{ url = new URL(raw.trim()); }catch(err){ toast("올바른 URL을 입력해 주세요"); return; }
+    if(!["http:","https:"].includes(url.protocol)){ toast("http 또는 https 링크만 사용할 수 있어요"); return; }
+    const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+    if(range && !range.collapsed){
+      document.execCommand("createLink", false, url.href);
+      editor.querySelectorAll("a").forEach(a => { if(a.getAttribute("href") === url.href){ a.target="_blank"; a.rel="noopener noreferrer"; }});
+    }else{
+      const a = document.createElement("a");
+      a.href = url.href; a.target="_blank"; a.rel="noopener noreferrer"; a.textContent = url.href;
+      if(range){ range.insertNode(a); range.setStartAfter(a); range.collapse(true); sel.removeAllRanges(); sel.addRange(range); }
+      else editor.append(a);
+    }
+    editor.dispatchEvent(new InputEvent("input", {bubbles:true, inputType:"format"}));
+    if(items[view.id]) flushEditor();
+    return;
+  }
   if(!btn || btn.dataset.hltoggle !== undefined) return;
   const selectedNode = richSelection && richSelection.startContainer;
   const selectedEl = selectedNode && (selectedNode.nodeType === 1 ? selectedNode : selectedNode.parentElement);
