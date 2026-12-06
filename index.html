@@ -1419,7 +1419,7 @@ function render(){
     a.insertAdjacentHTML("beforeend", `<div class="lightbox" data-closelb>${inner}${posterBtn}${posterHint}${navHtml}<button data-closelb aria-label="닫기"><span class="ic ic-x" aria-hidden="true"></span></button></div>`);
   }
 
-  if(view.n !== "folder"){ multiMode = false; reorderMode = false; multiSelected.clear(); }
+  if(view.n !== "folder"){ multiMode = false; multiSelected.clear(); }
   if(view.n === "home") layoutCatGrid();
   if(view.n === "folder") layoutGrid();
   if(view.n !== "memo"){ op = false; ytSheet = null; }
@@ -1481,7 +1481,7 @@ function renderFolder(a){
         <h1 class="nav-title">${esc(f.n)}</h1>
       </div>
       <div class="nav-actions folder-actions">
-        ${editable ? `<button type="button" class="folder-sort-btn" data-sortmemo>${reorderMode ? "정렬 완료" : "정렬"}</button><div class="folder-add-wrap"><button class="folder-plus" data-addmenu aria-label="메모 추가" aria-expanded="false"><span class="ic ic-plus" aria-hidden="true"></span></button><div class="add-menu" data-addchoices hidden><button data-newm="note">일반 메모</button><button data-newm="cal">캘린더</button></div></div>` : ""}
+        ${editable ? `<button type="button" class="folder-sort-btn" data-togglemulti>${multiMode ? "선택 취소" : "선택"}</button><div class="folder-add-wrap"><button class="folder-plus" data-addmenu aria-label="메모 추가" aria-expanded="false"><span class="ic ic-plus" aria-hidden="true"></span></button><div class="add-menu" data-addchoices hidden><button data-newm="note">일반 메모</button><button data-newm="cal">캘린더</button></div></div>` : ""}
       </div>
     </div>
     ${f.desc ? `<div class="cat-subbar"><span class="cat-desc-text">${esc(f.desc)}</span></div>` : ""}
@@ -2223,7 +2223,7 @@ document.addEventListener("pointercancel", endCatDrag);
 
 /* 정렬 모드에서는 메모 카드를 드래그해 순서 변경 */
 document.addEventListener("pointerdown", e => {
-  if(!reorderMode || view.n !== "folder" || isExhibit() || sheet || cf) return;
+  if(view.n !== "folder" || isExhibit() || multiMode || sheet || cf) return;
   const c = e.target.closest(".m[data-memo]");
   if(!c || e.target.closest("textarea,input,button,a")) return;
   mg = { c, id:c.dataset.memo, x0:e.clientX, y0:e.clientY, px:e.clientX, py:e.clientY, on:false, cool:0 };
@@ -2236,35 +2236,6 @@ document.addEventListener("pointermove", e => {
 });
 document.addEventListener("touchmove", e => { if(mg && mg.on) e.preventDefault(); }, {passive:false});
 
-/* 메모 카드를 길게 눌러 다중 선택 모드 진입 */
-document.addEventListener("pointerdown", e => {
-  const c = e.target.closest(".m[data-memo]");
-  if(!c || view.n !== "folder" || isExhibit() || sheet || cf || e.target.closest("textarea,input,button,a")) return;
-  if(multiMode || reorderMode) return;
-  multiPress = { c, id:c.dataset.memo, x:e.clientX, y:e.clientY, timer:null, fired:false };
-  multiPress.timer = setTimeout(() => {
-    if(!multiPress) return;
-    multiPress.fired = true;
-    multiMode = true;
-    multiSelected = new Set([multiPress.id]);
-    suppressMemoClick = true;
-    navigator.vibrate && navigator.vibrate(18);
-    render();
-  }, 480);
-});
-document.addEventListener("pointermove", e => {
-  if(!multiPress) return;
-  if(Math.hypot(e.clientX - multiPress.x, e.clientY - multiPress.y) > 12){
-    clearTimeout(multiPress.timer);
-    multiPress = null;
-  }
-});
-document.addEventListener("pointerup", () => {
-  if(multiPress){ clearTimeout(multiPress.timer); multiPress = null; }
-});
-document.addEventListener("pointercancel", () => {
-  if(multiPress){ clearTimeout(multiPress.timer); multiPress = null; }
-});
 
 function startM(){
   if(!mg) return;
@@ -2383,7 +2354,6 @@ function richToolbarHtml(){
     <button type="button" data-format="bold" aria-label="볼드체"><b>B</b></button>
     <button type="button" data-format="italic" aria-label="이탤릭체"><i>I</i></button>
     <button type="button" data-format="underline" aria-label="밑줄"><u>U</u></button>
-    <button type="button" data-insertlink aria-label="하이퍼링크" title="링크 삽입">↗</button>
     <button type="button" data-hltoggle aria-label="형광펜" title="형광펜"><span class="hl-ico">A</span></button>
   </div>`;
 }
@@ -2480,7 +2450,7 @@ function layoutGrid(order, drag){
   return { pos };
 }
 addEventListener("resize", () => {
-  if(view.n !== "folder"){ multiMode = false; reorderMode = false; multiSelected.clear(); }
+  if(view.n !== "folder"){ multiMode = false; multiSelected.clear(); }
   if(view.n === "home") layoutCatGrid();
   if(view.n === "folder") layoutGrid();
   if(view.n === "memo"){ layoutPhotos(); const ti = document.getElementById("ti"); if(ti) grow(ti); }
@@ -2647,14 +2617,14 @@ document.addEventListener("click", async e => {
   if(noClick){ noClick = false; return; }
   if(e.target.closest("a.ytlink")) return;
 
-  const t = e.target.closest("[data-sortmemo],[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-ordtap],[data-ordreset],[data-ordkeep],[data-ordok],[data-ordcancel],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbstep],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],[data-cancelmulti],[data-deletemulti],.sh");
+  const t = e.target.closest("[data-togglemulti],[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-ordtap],[data-ordreset],[data-ordkeep],[data-ordok],[data-ordcancel],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbstep],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],[data-cancelmulti],[data-deletemulti],.sh");
   if(!t) return;
   const d = t.dataset;
 
-  if(d.sortmemo !== undefined){
-    reorderMode = !reorderMode;
-    multiMode = false; multiSelected.clear();
-    toast(reorderMode ? "메모를 드래그해 순서를 변경하세요" : "메모 정렬을 마쳤습니다");
+  if(d.togglemulti !== undefined){
+    multiMode = !multiMode;
+    multiSelected.clear();
+    toast(multiMode ? "삭제할 메모를 선택하세요" : "선택 모드를 종료했습니다");
   }
   else if(d.addmenu !== undefined){
     const menu = t.parentElement.querySelector("[data-addchoices]");
@@ -3364,9 +3334,7 @@ applyBg(); view = { n:"home" }; render();
 // 글씨 서식 도구: 선택 영역에만 적용하고 메모 데이터에 즉시 저장
 let richSelection = null;
 let multiMode = false;
-let reorderMode = false;
 let multiSelected = new Set();
-let multiPress = null;
 let suppressMemoClick = false;
 document.addEventListener("selectionchange", () => {
   const sel = window.getSelection();
@@ -3376,35 +3344,50 @@ document.addEventListener("selectionchange", () => {
   }
 });
 document.addEventListener("mousedown", e => { if(e.target.closest(".rich-toolbar button")) e.preventDefault(); });
+
+// URL 뒤에 공백을 입력하거나 URL을 붙여넣으면 자동으로 하이퍼링크로 변환
+let autoLinking = false;
+let richEditorPaste = false;
+document.addEventListener("paste", e => { if(e.target.closest && e.target.closest(".rich-editor[contenteditable=\"true\"]")) richEditorPaste = true; });
+document.addEventListener("input", e => {
+  const editor = e.target.closest && e.target.closest('.rich-editor[contenteditable="true"]');
+  if(!editor || autoLinking) return;
+  const sel = window.getSelection();
+  if(!sel || !sel.rangeCount || !sel.isCollapsed) return;
+  const range = sel.getRangeAt(0);
+  const node = range.startContainer;
+  if(node.nodeType !== Node.TEXT_NODE || node.parentElement.closest("a")) return;
+  const before = node.textContent.slice(0, range.startOffset);
+  const wasPaste = richEditorPaste; richEditorPaste = false;
+  if(!wasPaste && !/\s$/.test(before)) return;
+  const match = before.match(/(?:^|\s)(https?:\/\/[^\s<>]+)(?=\s|$)/i);
+  if(!match) return;
+  let raw = match[1].replace(/[.,!?;:，。！？；：)\]】』”’]+$/g, "");
+  if(!raw) return;
+  let url;
+  try{ url = new URL(raw); }catch(err){ return; }
+  if(!["http:","https:"].includes(url.protocol)) return;
+  const start = range.startOffset - match[1].length;
+  const end = start + raw.length;
+  if(start < 0 || end <= start) return;
+  autoLinking = true;
+  const caretRange = range.cloneRange();
+  const linkRange = document.createRange();
+  linkRange.setStart(node, start);
+  linkRange.setEnd(node, end);
+  sel.removeAllRanges(); sel.addRange(linkRange);
+  document.execCommand("createLink", false, url.href);
+  const anchor = editor.querySelector('a[href="' + CSS.escape(url.href) + '"]');
+  if(anchor){ anchor.target = "_blank"; anchor.rel = "noopener noreferrer"; }
+  // 링크 변환 전 커서 위치(공백 뒤)를 복원
+  try{ sel.removeAllRanges(); sel.addRange(caretRange); }catch(err){}
+  autoLinking = false;
+  richSelection = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+  editor.dispatchEvent(new InputEvent("input", {bubbles:true, inputType:"format"}));
+});
+
 document.addEventListener("click", e => {
   const btn = e.target.closest(".rich-toolbar button");
-  if(btn && btn.dataset.insertlink !== undefined){
-    const selectedNode = richSelection && richSelection.startContainer;
-    const selectedEl = selectedNode && (selectedNode.nodeType === 1 ? selectedNode : selectedNode.parentElement);
-    const editor = selectedEl && selectedEl.closest ? selectedEl.closest(".rich-editor[contenteditable=true]") : document.querySelector(".rich-editor[contenteditable=true]");
-    if(!editor) return;
-    editor.focus();
-    const sel = window.getSelection();
-    if(richSelection && sel){ sel.removeAllRanges(); sel.addRange(richSelection); }
-    const raw = window.prompt("연결할 URL을 입력하세요. (https:// 포함)");
-    if(!raw) return;
-    let url;
-    try{ url = new URL(raw.trim()); }catch(err){ toast("올바른 URL을 입력해 주세요"); return; }
-    if(!["http:","https:"].includes(url.protocol)){ toast("http 또는 https 링크만 사용할 수 있어요"); return; }
-    const range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-    if(range && !range.collapsed){
-      document.execCommand("createLink", false, url.href);
-      editor.querySelectorAll("a").forEach(a => { if(a.getAttribute("href") === url.href){ a.target="_blank"; a.rel="noopener noreferrer"; }});
-    }else{
-      const a = document.createElement("a");
-      a.href = url.href; a.target="_blank"; a.rel="noopener noreferrer"; a.textContent = url.href;
-      if(range){ range.insertNode(a); range.setStartAfter(a); range.collapse(true); sel.removeAllRanges(); sel.addRange(range); }
-      else editor.append(a);
-    }
-    editor.dispatchEvent(new InputEvent("input", {bubbles:true, inputType:"format"}));
-    if(items[view.id]) flushEditor();
-    return;
-  }
   if(!btn || btn.dataset.hltoggle !== undefined) return;
   const selectedNode = richSelection && richSelection.startContainer;
   const selectedEl = selectedNode && (selectedNode.nodeType === 1 ? selectedNode : selectedNode.parentElement);
