@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<link rel="preconnect" href="https://gksoojxzxypyvsgsmfts.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1036,45 +1038,6 @@ async function syncFromBackgroundDB(){
       state = dbState;
       items = state.items;
       
-/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
-let lbTouchX = null, lbTouchY = null;
-document.addEventListener("pointerdown", e => {
-  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
-  if(!e.target.closest("#lbStage")) return;
-  lbTouchX = e.clientX;
-  lbTouchY = e.clientY;
-});
-document.addEventListener("pointerup", e => {
-  if(lbTouchX === null) return;
-  const dx = e.clientX - lbTouchX;
-  const dy = e.clientY - lbTouchY;
-  lbTouchX = null; lbTouchY = null;
-  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
-    const len = lightboxMedia.list.length;
-    const step = dx < 0 ? 1 : -1;
-    const nextIdx = (lightboxMedia.idx + step + len) % len;
-    lightboxMedia.idx = nextIdx;
-    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-    noClick = true; setTimeout(() => { noClick = false; }, 120);
-    render();
-  }
-});
-document.addEventListener("keydown", e => {
-  if(!lightboxMedia) return;
-  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
-  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
-    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
-      const len = lightboxMedia.list.length;
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      const nextIdx = (lightboxMedia.idx + step + len) % len;
-      lightboxMedia.idx = nextIdx;
-      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-      render();
-    }
-  }
-});
 
 applyBg();
       render();
@@ -1202,45 +1165,6 @@ async function enterVisitor(db){
     } else toast("로그인하면 전시를 볼 수 있습니다");
   }catch(e){}
   state = st; items = st.items; 
-/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
-let lbTouchX = null, lbTouchY = null;
-document.addEventListener("pointerdown", e => {
-  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
-  if(!e.target.closest("#lbStage")) return;
-  lbTouchX = e.clientX;
-  lbTouchY = e.clientY;
-});
-document.addEventListener("pointerup", e => {
-  if(lbTouchX === null) return;
-  const dx = e.clientX - lbTouchX;
-  const dy = e.clientY - lbTouchY;
-  lbTouchX = null; lbTouchY = null;
-  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
-    const len = lightboxMedia.list.length;
-    const step = dx < 0 ? 1 : -1;
-    const nextIdx = (lightboxMedia.idx + step + len) % len;
-    lightboxMedia.idx = nextIdx;
-    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-    noClick = true; setTimeout(() => { noClick = false; }, 120);
-    render();
-  }
-});
-document.addEventListener("keydown", e => {
-  if(!lightboxMedia) return;
-  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
-  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
-    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
-      const len = lightboxMedia.list.length;
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      const nextIdx = (lightboxMedia.idx + step + len) % len;
-      lightboxMedia.idx = nextIdx;
-      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-      render();
-    }
-  }
-});
 
 applyBg(); view = { n:"home" }; render();
 }
@@ -1269,45 +1193,6 @@ async function initCloud(){
         items = state.items;
         safeStorage.set(STORAGE_KEY, JSON.stringify(state));
         
-/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
-let lbTouchX = null, lbTouchY = null;
-document.addEventListener("pointerdown", e => {
-  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
-  if(!e.target.closest("#lbStage")) return;
-  lbTouchX = e.clientX;
-  lbTouchY = e.clientY;
-});
-document.addEventListener("pointerup", e => {
-  if(lbTouchX === null) return;
-  const dx = e.clientX - lbTouchX;
-  const dy = e.clientY - lbTouchY;
-  lbTouchX = null; lbTouchY = null;
-  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
-    const len = lightboxMedia.list.length;
-    const step = dx < 0 ? 1 : -1;
-    const nextIdx = (lightboxMedia.idx + step + len) % len;
-    lightboxMedia.idx = nextIdx;
-    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-    noClick = true; setTimeout(() => { noClick = false; }, 120);
-    render();
-  }
-});
-document.addEventListener("keydown", e => {
-  if(!lightboxMedia) return;
-  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
-  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
-    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
-      const len = lightboxMedia.list.length;
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      const nextIdx = (lightboxMedia.idx + step + len) % len;
-      lightboxMedia.idx = nextIdx;
-      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-      render();
-    }
-  }
-});
 
 applyBg(); view = { n:"home" }; render();
       } else {
@@ -1434,7 +1319,7 @@ function renderHome(a){
     const pub = v.public !== false;
     const ratio = v.ratio || "1/1";
     return `<article class="cat-card ${v.img ? "" : "noimage"}" data-catid="${id}" style="aspect-ratio:${ratio}">
-      ${v.img ? `<img src="${v.img}" alt="${esc(v.n)}">` : ""}
+      ${v.img ? `<img loading="lazy" decoding="async" src="${v.img}" alt="${esc(v.n)}">` : ""}
       <div class="label">
         <strong>${esc(v.n)}</strong>
         ${v.desc ? `<small>${esc(v.desc)}</small>` : ""}
@@ -1748,7 +1633,7 @@ function ordSheetHtml(){
     <p class="ord-help">넣고 싶은 순서대로 사진을 눌러 주세요. 다시 누르면 선택이 취소돼요. (${s.order.length}/${n})</p>
     <div class="ord-grid">${s.files.map((f, i) => {
       const pos = s.order.indexOf(i);
-      return `<button type="button" class="ord-item${pos >= 0 ? " on" : ""}" data-ordtap="${i}" aria-label="${i + 1}번째 사진"><img src="${s.thumbs[i]}" alt=""><span class="ord-no">${pos >= 0 ? pos + 1 : ""}</span></button>`;
+      return `<button type="button" class="ord-item${pos >= 0 ? " on" : ""}" data-ordtap="${i}" aria-label="${i + 1}번째 사진"><img loading="lazy" decoding="async" src="${s.thumbs[i]}" alt=""><span class="ord-no">${pos >= 0 ? pos + 1 : ""}</span></button>`;
     }).join("")}</div>
     <div class="btns">
       <button type="button" data-ordcancel>취소</button>
@@ -1795,45 +1680,6 @@ function finishMediaSheet(){
     state.bg = ""; state.bgRaw = ""; delete state.bgRatio; delete state.bgCrop;
     sheet = null; cropLoadedImg = null;
     persist(); 
-/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
-let lbTouchX = null, lbTouchY = null;
-document.addEventListener("pointerdown", e => {
-  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
-  if(!e.target.closest("#lbStage")) return;
-  lbTouchX = e.clientX;
-  lbTouchY = e.clientY;
-});
-document.addEventListener("pointerup", e => {
-  if(lbTouchX === null) return;
-  const dx = e.clientX - lbTouchX;
-  const dy = e.clientY - lbTouchY;
-  lbTouchX = null; lbTouchY = null;
-  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
-    const len = lightboxMedia.list.length;
-    const step = dx < 0 ? 1 : -1;
-    const nextIdx = (lightboxMedia.idx + step + len) % len;
-    lightboxMedia.idx = nextIdx;
-    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-    noClick = true; setTimeout(() => { noClick = false; }, 120);
-    render();
-  }
-});
-document.addEventListener("keydown", e => {
-  if(!lightboxMedia) return;
-  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
-  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
-    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
-      const len = lightboxMedia.list.length;
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      const nextIdx = (lightboxMedia.idx + step + len) % len;
-      lightboxMedia.idx = nextIdx;
-      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-      render();
-    }
-  }
-});
 
 applyBg();
     toast("배경 색상이 적용되었습니다");
@@ -1843,45 +1689,6 @@ applyBg();
     else { state.bg = ""; state.bgRaw = ""; delete state.bgRatio; delete state.bgCrop; }
     sheet = null; cropLoadedImg = null;
     persist(); 
-/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
-let lbTouchX = null, lbTouchY = null;
-document.addEventListener("pointerdown", e => {
-  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
-  if(!e.target.closest("#lbStage")) return;
-  lbTouchX = e.clientX;
-  lbTouchY = e.clientY;
-});
-document.addEventListener("pointerup", e => {
-  if(lbTouchX === null) return;
-  const dx = e.clientX - lbTouchX;
-  const dy = e.clientY - lbTouchY;
-  lbTouchX = null; lbTouchY = null;
-  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
-    const len = lightboxMedia.list.length;
-    const step = dx < 0 ? 1 : -1;
-    const nextIdx = (lightboxMedia.idx + step + len) % len;
-    lightboxMedia.idx = nextIdx;
-    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-    noClick = true; setTimeout(() => { noClick = false; }, 120);
-    render();
-  }
-});
-document.addEventListener("keydown", e => {
-  if(!lightboxMedia) return;
-  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
-  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
-    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
-      const len = lightboxMedia.list.length;
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      const nextIdx = (lightboxMedia.idx + step + len) % len;
-      lightboxMedia.idx = nextIdx;
-      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-      render();
-    }
-  }
-});
 
 applyBg();
     toast(s.rawImg ? "배경 이미지가 적용되었습니다" : "배경 이미지를 제거했습니다");
@@ -1978,7 +1785,7 @@ function ytSheetHtml(){
         <input type="text" id="ytLabelInput" maxlength="40" placeholder="예: 플레이리스트, 라이브 영상" value="${esc(ytSheet.label || "")}">
       </div>
       ${vid ? `<div class="yt-preview-box">
-        <img src="${ytThumbUrl(vid)}" alt="YouTube Thumbnail">
+        <img loading="lazy" decoding="async" src="${ytThumbUrl(vid)}" alt="YouTube Thumbnail">
         <div class="yt-meta">
           <span>ID: <b>${vid}</b> · 썸네일 자동 추출됨</span>
           <a href="${esc(ytWatchUrl(vid, ytSheet.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-weight:600;text-decoration:none">↗ 미리 열기</a>
@@ -2011,6 +1818,7 @@ function thumbKey(id, m){
   return (ps.find(([k]) => k === m.thumb) || ps[0] || [null])[0];
 }
 function th(id, m){
+  if(m && m.type === "cal" && m.cthumb && m.thumb !== "none") return `<div class="th" style="background-image:url(${m.cthumb});aspect-ratio:1.33"></div>`;
   const k = thumbKey(id, m);
   if(!k) return "";
   const p = items[k], ar = p.r ? Math.min(1.6, Math.max(.75, 1 / p.r)) : 1.33;
@@ -2050,6 +1858,7 @@ function opHtml(){
           </div>
         </div>
       </div>
+      ${m.type === "cal" ? `<div class="grp"><div class="grp-t">달력 카드 썸네일</div><div class="btns"><button data-cthumbadd>${m.cthumb ? "썸네일 변경" : "썸네일 따로 추가"}</button>${m.cthumb ? '<button class="r" data-cthumbdel>삭제</button>' : ""}</div></div>` : ""}
       <div class="grp">
         <div class="grp-t">카드에서 숨기기</div>
         <div class="chips">${chip("hT", "제목")}${chip("hB", m.type === "cal" ? "달력" : "본문")}${chip("hP", "사진")}</div>
@@ -2577,7 +2386,7 @@ function photos(id, d){
     const isVid = v.kind === "v";
     const isYt = v.kind === "yt";
     const tapAttr = isVid ? `data-playv="${k}"` : `data-lb="${v.img}" data-lbid="${k}"`;
-    const imgEl = `<img src="${v.img}" ${tapAttr} onerror="this.onerror=null;this.src='https://placehold.co/480x360/18181b/ffffff?text=YouTube';">`;
+    const imgEl = `<img loading="lazy" decoding="async" src="${v.img}" ${tapAttr} onerror="this.onerror=null;this.src='https://placehold.co/480x360/18181b/ffffff?text=YouTube';">`;
     const isThumb = k === tk;
     const isDayThumb = isCal && dtk === k;
     return `<div class="pw">
@@ -2998,7 +2807,7 @@ document.addEventListener("click", async e => {
   }
   else if(d.lbthumb){
     const m = items[view.id], pid = d.lbthumb, cur = thumbKey(view.id, m) === pid;
-    if(m){ m.thumb = cur ? "none" : pid; persist(); }
+    if(m){ if(m.cthumb){ m.cthumb = ""; m.thumb = pid; } else m.thumb = cur ? "none" : pid; persist(); }
     toast(cur ? "대표 썸네일을 해제했습니다" : "대표 썸네일로 설정했습니다");
   }
   else if(d.lbdthumb){
@@ -3057,7 +2866,7 @@ document.addEventListener("click", async e => {
   }
   else if(d.thumb !== undefined){
     const m = items[view.id], cur = thumbKey(view.id, m) === pa;
-    if(m){ m.thumb = cur ? "none" : pa; persist(); }
+    if(m){ if(m.cthumb){ m.cthumb = ""; m.thumb = pa; } else m.thumb = cur ? "none" : pa; persist(); }
     pa = null;
   }
   else if(d.cyes !== undefined){ const f = cf.fn; cf = null; f(); }
@@ -3107,45 +2916,6 @@ document.addEventListener("click", async e => {
       state = createSeedState();
       items = state.items;
       persist(); 
-/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
-let lbTouchX = null, lbTouchY = null;
-document.addEventListener("pointerdown", e => {
-  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
-  if(!e.target.closest("#lbStage")) return;
-  lbTouchX = e.clientX;
-  lbTouchY = e.clientY;
-});
-document.addEventListener("pointerup", e => {
-  if(lbTouchX === null) return;
-  const dx = e.clientX - lbTouchX;
-  const dy = e.clientY - lbTouchY;
-  lbTouchX = null; lbTouchY = null;
-  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
-    const len = lightboxMedia.list.length;
-    const step = dx < 0 ? 1 : -1;
-    const nextIdx = (lightboxMedia.idx + step + len) % len;
-    lightboxMedia.idx = nextIdx;
-    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-    noClick = true; setTimeout(() => { noClick = false; }, 120);
-    render();
-  }
-});
-document.addEventListener("keydown", e => {
-  if(!lightboxMedia) return;
-  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
-  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
-    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
-      const len = lightboxMedia.list.length;
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      const nextIdx = (lightboxMedia.idx + step + len) % len;
-      lightboxMedia.idx = nextIdx;
-      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-      render();
-    }
-  }
-});
 
 applyBg(); view = { n:"home" }; render();
       toast("기본 아카이브 상태로 초기화했습니다");
@@ -3242,45 +3012,6 @@ document.addEventListener("change", async e => {
   else if(e.target.id === "bgFile" && e.target.files[0]){
     const { img } = await shrink(e.target.files[0], 960);
     state.bg = img; persist(); 
-/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
-let lbTouchX = null, lbTouchY = null;
-document.addEventListener("pointerdown", e => {
-  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
-  if(!e.target.closest("#lbStage")) return;
-  lbTouchX = e.clientX;
-  lbTouchY = e.clientY;
-});
-document.addEventListener("pointerup", e => {
-  if(lbTouchX === null) return;
-  const dx = e.clientX - lbTouchX;
-  const dy = e.clientY - lbTouchY;
-  lbTouchX = null; lbTouchY = null;
-  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
-    const len = lightboxMedia.list.length;
-    const step = dx < 0 ? 1 : -1;
-    const nextIdx = (lightboxMedia.idx + step + len) % len;
-    lightboxMedia.idx = nextIdx;
-    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-    noClick = true; setTimeout(() => { noClick = false; }, 120);
-    render();
-  }
-});
-document.addEventListener("keydown", e => {
-  if(!lightboxMedia) return;
-  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
-  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
-    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
-      const len = lightboxMedia.list.length;
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      const nextIdx = (lightboxMedia.idx + step + len) % len;
-      lightboxMedia.idx = nextIdx;
-      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-      render();
-    }
-  }
-});
 
 applyBg();
     toast("배경 이미지가 적용되었습니다");
@@ -3291,45 +3022,6 @@ applyBg();
       const parsed = JSON.parse(txt);
       if(parsed && parsed.items){
         state = parsed; items = state.items; persist(); 
-/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
-let lbTouchX = null, lbTouchY = null;
-document.addEventListener("pointerdown", e => {
-  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
-  if(!e.target.closest("#lbStage")) return;
-  lbTouchX = e.clientX;
-  lbTouchY = e.clientY;
-});
-document.addEventListener("pointerup", e => {
-  if(lbTouchX === null) return;
-  const dx = e.clientX - lbTouchX;
-  const dy = e.clientY - lbTouchY;
-  lbTouchX = null; lbTouchY = null;
-  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
-    const len = lightboxMedia.list.length;
-    const step = dx < 0 ? 1 : -1;
-    const nextIdx = (lightboxMedia.idx + step + len) % len;
-    lightboxMedia.idx = nextIdx;
-    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-    noClick = true; setTimeout(() => { noClick = false; }, 120);
-    render();
-  }
-});
-document.addEventListener("keydown", e => {
-  if(!lightboxMedia) return;
-  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
-  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
-    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
-      const len = lightboxMedia.list.length;
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      const nextIdx = (lightboxMedia.idx + step + len) % len;
-      lightboxMedia.idx = nextIdx;
-      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-      render();
-    }
-  }
-});
 
 applyBg(); view = { n:"home" }; render();
         toast("아카이브 데이터를 불러왔습니다");
@@ -3494,6 +3186,18 @@ document.addEventListener("input", e => {
 });
 
 
+
+applyBg();
+render();
+syncFromBackgroundDB();
+if(window.claude){
+  document.body.classList.add("boot");
+  setTimeout(() => document.body.classList.remove("boot"), 3000);
+  initCloud().finally(() => document.body.classList.remove("boot"));
+} else initCloud();
+</script>
+
+<script>
 /* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
 let lbTouchX = null, lbTouchY = null;
 document.addEventListener("pointerdown", e => {
@@ -3533,18 +3237,32 @@ document.addEventListener("keydown", e => {
     }
   }
 });
-
-applyBg();
-render();
-syncFromBackgroundDB();
-if(window.claude){
-  document.body.classList.add("boot");
-  setTimeout(() => document.body.classList.remove("boot"), 3000);
-  initCloud().finally(() => document.body.classList.remove("boot"));
-} else initCloud();
 </script>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* 달력 메모 카드 썸네일: 메모 안의 사진과 별개로 직접 올리는 이미지 */
+(function(){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; document.body.appendChild(inp);
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-cthumbadd],[data-cthumbdel]');
+    if (!b) return;
+    e.stopImmediatePropagation();
+    const m = items[view.id];
+    if (visitor || !m) return;
+    if (b.hasAttribute('data-cthumbdel')) { m.cthumb = ''; persist(); toast('따로 추가한 썸네일을 삭제했어요'); render(); return; }
+    inp.value = ''; inp.click();
+  }, true);
+  inp.addEventListener('change', async () => {
+    const f = inp.files && inp.files[0], m = items[view.id];
+    if (!f || !m || visitor) return;
+    try {
+      const r = await shrink(f, 640);
+      m.cthumb = r.img; if (m.thumb === 'none') m.thumb = '';
+      persist(); toast('달력 카드 썸네일을 추가했어요'); render();
+    } catch (err) { toast('사진을 불러오지 못했습니다'); }
+  });
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 /* =====================================================================
    Supabase 연동: ID+비밀번호 로그인 / 공개 아카이브 열람 / 소유자 전용 편집
@@ -3619,6 +3337,7 @@ function cleanItem(v) {
       for (const [k, t] of Object.entries(v.dt)) if (SAFE_DAY.test(k) && SAFE_ID.test(t)) o.dt[k] = t;
     }
     o.thumb = v.thumb === 'none' ? 'none' : idOrEmpty(v.thumb);
+    o.cthumb = safeImg(v.cthumb);
     return o;
   }
   if (v.kind === 'v') {
@@ -3680,7 +3399,9 @@ function syncArchive() { syncPromise = syncPromise.catch(() => {}).then(doSync);
 async function doSync() {
   if (!sb || !currentUser || visitor || !myArchive) return;
   state.items = items;
-  const priv = Object.assign({}, state, { items });
+  const leanItems = {};
+  for (const [id, v] of Object.entries(items)) leanItems[id] = (v && v.kind === 'f' && v.rawImg) ? Object.assign({}, v, { rawImg: '' }) : v;
+  const priv = Object.assign({}, state, { items: leanItems, bgRaw: '' });
   const { error } = await sb.rpc('save_my_archive', { p_private: priv, p_public: publicState(), p_title: state.title || 'Collection', p_description: state.subtitle || '' });
   if (error) throw error;
 }
@@ -3788,45 +3509,6 @@ async function enterOwner(pre) {
   safeStorage.set(LAST_UID_KEY, currentUser.id);
   document.title = (state.title || 'Collection') + ' — Personal Archive';
   
-/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
-let lbTouchX = null, lbTouchY = null;
-document.addEventListener("pointerdown", e => {
-  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
-  if(!e.target.closest("#lbStage")) return;
-  lbTouchX = e.clientX;
-  lbTouchY = e.clientY;
-});
-document.addEventListener("pointerup", e => {
-  if(lbTouchX === null) return;
-  const dx = e.clientX - lbTouchX;
-  const dy = e.clientY - lbTouchY;
-  lbTouchX = null; lbTouchY = null;
-  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
-    const len = lightboxMedia.list.length;
-    const step = dx < 0 ? 1 : -1;
-    const nextIdx = (lightboxMedia.idx + step + len) % len;
-    lightboxMedia.idx = nextIdx;
-    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-    noClick = true; setTimeout(() => { noClick = false; }, 120);
-    render();
-  }
-});
-document.addEventListener("keydown", e => {
-  if(!lightboxMedia) return;
-  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
-  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
-    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
-      const len = lightboxMedia.list.length;
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      const nextIdx = (lightboxMedia.idx + step + len) % len;
-      lightboxMedia.idx = nextIdx;
-      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-      render();
-    }
-  }
-});
 
 applyBg(); view = { n: 'home' }; selDay = null; render();
   showAppUI();
@@ -3843,45 +3525,6 @@ async function openPublic(slug) {
   state = st; items = st.items;
   document.title = st.title + ' — Personal Archive';
   
-/* 라이트박스 좌우 스와이프 및 키보드 방향키 이동 */
-let lbTouchX = null, lbTouchY = null;
-document.addEventListener("pointerdown", e => {
-  if(!lightboxMedia || lightboxMedia.type !== "image" || !lightboxMedia.list || lightboxMedia.list.length <= 1) return;
-  if(!e.target.closest("#lbStage")) return;
-  lbTouchX = e.clientX;
-  lbTouchY = e.clientY;
-});
-document.addEventListener("pointerup", e => {
-  if(lbTouchX === null) return;
-  const dx = e.clientX - lbTouchX;
-  const dy = e.clientY - lbTouchY;
-  lbTouchX = null; lbTouchY = null;
-  if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2 && lightboxMedia && lightboxMedia.list && lightboxMedia.list.length > 1){
-    const len = lightboxMedia.list.length;
-    const step = dx < 0 ? 1 : -1;
-    const nextIdx = (lightboxMedia.idx + step + len) % len;
-    lightboxMedia.idx = nextIdx;
-    lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-    lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-    noClick = true; setTimeout(() => { noClick = false; }, 120);
-    render();
-  }
-});
-document.addEventListener("keydown", e => {
-  if(!lightboxMedia) return;
-  if(e.key === "Escape"){ lightboxMedia = null; render(); return; }
-  if(lightboxMedia.type === "image" && lightboxMedia.list && lightboxMedia.list.length > 1){
-    if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
-      const len = lightboxMedia.list.length;
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      const nextIdx = (lightboxMedia.idx + step + len) % len;
-      lightboxMedia.idx = nextIdx;
-      lightboxMedia.id = lightboxMedia.list[nextIdx].id;
-      lightboxMedia.src = lightboxMedia.list[nextIdx].src;
-      render();
-    }
-  }
-});
 
 applyBg(); view = { n: 'home' }; selDay = null; render();
   showAppUI();
@@ -4071,6 +3714,50 @@ const renderBase = render;
 render = function () { renderBase.apply(this, arguments); document.body.classList.toggle('lb-open', !!lightboxMedia); };
 
 /* ---------- 시작: 로그인 화면을 강제하지 않고, 공개 아카이브 → 내 아카이브 → 안내 화면 순으로 결정 ---------- */
+/* 내 아카이브: 기기 사본을 먼저 보여주고, 서버 데이터는 뒤에서 받아 맞춤 */
+function applyServerOwner(data, baseline) {
+  setMine(data); updateAccountUI();
+  const server = data.state;
+  if ((hasUserMutated && !baseline) || !(server && typeof server === 'object' && server.items)) { syncArchive().catch(() => {}); return; }
+  for (const [id, v] of Object.entries(server.items)) {
+    const l = items[id];
+    if (v && v.kind === 'f' && !v.rawImg && l && l.rawImg) v.rawImg = l.rawImg;
+  }
+  if (!server.bgRaw && state.bgRaw) server.bgRaw = state.bgRaw;
+  let same = false;
+  try { same = JSON.stringify(server) === JSON.stringify(state); } catch (e) {}
+  if (same) return;
+  state = server; items = state.items;
+  try { safeStorage.set(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  try { idbPutRecord('state', 'root', state); } catch (e) {}
+  document.title = (state.title || 'Collection') + ' — Personal Archive';
+  applyBg();
+  try { render(); } catch (e) { view = { n: 'home' }; selDay = null; render(); }
+}
+async function enterOwnerFromCache(user) {
+  try {
+    if (safeStorage.get(LAST_UID_KEY) !== user.id) return false;
+    let local = null;
+    try { const p = JSON.parse(safeStorage.get(STORAGE_KEY) || 'null'); if (p && p.items) local = p; } catch (e) {}
+    if (!local) { try { const d = await idbGetRecord('state', 'root'); if (d && d.items) local = d; } catch (e) {} }
+    if (!local) return false;
+    visitor = false; mode = 'record'; viewingSlug = '';
+    document.body.classList.remove('visitor');
+    state = local; items = state.items = state.items || {};
+    myUsername = safeStorage.get(MY_NAME_KEY) || '';
+    document.title = (state.title || 'Collection') + ' — Personal Archive';
+    applyBg(); view = { n: 'home' }; selDay = null; render();
+    showAppUI();
+    const baseline = hasUserMutated;
+    fetchMine(true).then(d => applyServerOwner(d, baseline)).catch(async e => {
+      const m = String((e && e.message) || e);
+      if (e && (e.status === 401 || /jwt|not authenticated|invalid token/i.test(m))) { try { await sb.auth.signOut(); } catch (x) {} location.reload(); }
+      else toast('서버와 맞추지 못했어요. 잠시 후 새로고침해 주세요');
+    });
+    return true;
+  } catch (e) { return false; }
+}
+
 (async function boot() {
   try {
     if (!sb) { showLanding({ message: '서버 연결 라이브러리를 불러오지 못했습니다. 네트워크를 확인해 주세요.', error: true }); return; }
@@ -4081,7 +3768,7 @@ render = function () { renderBase.apply(this, arguments); document.body.classLis
     if (session) {
       currentUser = session.user;
       try {
-        if (!slug) { await enterOwner(); return; }
+        if (!slug) { if (await enterOwnerFromCache(session.user)) return; await enterOwner(); return; }
         const cachedSlug = safeStorage.get(MY_SLUG_KEY);
         if (cachedSlug && cachedSlug !== slug) {
           // 남의 링크: 내 계정 조회를 기다리지 않고 바로 표시하고, 내 정보는 뒤에서 채움
