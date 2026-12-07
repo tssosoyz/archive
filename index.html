@@ -1675,6 +1675,14 @@ function finishMediaSheet(){
   } else if(s.rawImg){
     out = s.img || s.rawImg;
   }
+  if(s.cthumbMemo && items[s.cthumbMemo]){
+    const m = items[s.cthumbMemo];
+    m.cthumb = out; m.cr = +(1 / ratioNum(s.ratio)).toFixed(3);
+    if(m.thumb === "none") m.thumb = "";
+    sheet = null; cropLoadedImg = null;
+    persist(); toast("달력 카드 썸네일을 추가했어요"); render();
+    return;
+  }
   if(kind === "bg" && s.mode === "color"){
     state.bgColor = /^#[0-9a-fA-F]{6}$/.test(s.color || "") ? s.color : "#fde2e4";
     state.bg = ""; state.bgRaw = ""; delete state.bgRatio; delete state.bgCrop;
@@ -1716,7 +1724,7 @@ function sheetHtml(){
   const s = sheet;
   const media = s.kind === "bg" || s.kind === "photo";
   const title = s.kind === "bg" ? "배경 변경"
-    : s.kind === "photo" ? (s.replaceId ? "사진 변경" : `사진 크기 조절${s.total > 1 ? ` (${s.idx}/${s.total})` : ""}`)
+    : s.kind === "photo" ? (s.cthumbMemo ? "달력 카드 썸네일" : s.replaceId ? "사진 변경" : `사진 크기 조절${s.total > 1 ? ` (${s.idx}/${s.total})` : ""}`)
     : (s.id ? "카테고리 수정" : "카테고리 추가");
   const colorMode = s.kind === "bg" && s.mode === "color";
   const modeBlock = s.kind !== "bg" ? "" : `<div><label>배경 종류</label><div class="crop-tools"><button type="button" data-bgmode="image" class="${colorMode ? "" : "active"}">사진</button><button type="button" data-bgmode="color" class="${colorMode ? "active" : ""}">단색</button></div></div>`;
@@ -1818,7 +1826,7 @@ function thumbKey(id, m){
   return (ps.find(([k]) => k === m.thumb) || ps[0] || [null])[0];
 }
 function th(id, m){
-  if(m && m.type === "cal" && m.cthumb && m.thumb !== "none") return `<div class="th" style="background-image:url(${m.cthumb});aspect-ratio:1.33"></div>`;
+  if(m && m.type === "cal" && m.cthumb && m.thumb !== "none") return `<div class="th" style="background-image:url(${m.cthumb});aspect-ratio:${m.cr ? Math.min(1.6, Math.max(.75, 1 / m.cr)) : 1.33}"></div>`;
   const k = thumbKey(id, m);
   if(!k) return "";
   const p = items[k], ar = p.r ? Math.min(1.6, Math.max(.75, 1 / p.r)) : 1.33;
@@ -3255,9 +3263,10 @@ document.addEventListener("keydown", e => {
     const f = inp.files && inp.files[0], m = items[view.id];
     if (!f || !m || visitor) return;
     try {
-      const r = await shrink(f, 640);
-      m.cthumb = r.img; if (m.thumb === 'none') m.thumb = '';
-      persist(); toast('달력 카드 썸네일을 추가했어요'); render();
+      const r = await shrink(f, 1200);
+      cropLoadedImg = null; op = false;
+      sheet = { kind: 'photo', cthumbMemo: view.id, rawImg: r.img, img: '', ratio: nearestRatio(1, r.r), crop: { rot: 0, zoom: 1, ox: 0, oy: 0 }, memo: view.id, day: '', idx: 1, total: 1 };
+      render();
     } catch (err) { toast('사진을 불러오지 못했습니다'); }
   });
 })();
