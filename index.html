@@ -3718,15 +3718,19 @@ render = function () { renderBase.apply(this, arguments); document.body.classLis
 /* 내 아카이브: 기기 사본을 먼저 보여주고, 서버 데이터는 뒤에서 받아 맞춤 */
 function saveLocalCache() {
   setTimeout(() => {
-    try { safeStorage.set(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    try { if (!safeStorage.set(STORAGE_KEY, JSON.stringify(state))) { try { localStorage.removeItem(STORAGE_KEY); } catch (x) {} } } catch (e) {}
     try { idbPutRecord('state', 'root', state); } catch (e) {}
   }, 400);
 }
+let __lastInput = 0;
+['pointerdown', 'keydown', 'input'].forEach(t => document.addEventListener(t, () => { __lastInput = Date.now(); }, true));
+const __persist2 = persist;
+persist = function () { if (Date.now() - __lastInput < 2500) window.__userEdit = true; return __persist2.apply(this, arguments); };
 function bootNote(t) { window.__bootNote = t; }
 function applyServerOwner(data, baseline) {
   setMine(data); updateAccountUI();
   const server = data.state;
-  if ((hasUserMutated && !baseline) || !(server && typeof server === 'object' && server.items)) { syncArchive().catch(() => {}); return; }
+  if (window.__userEdit || !(server && typeof server === 'object' && server.items)) { syncArchive().catch(() => {}); return; }
   for (const [id, v] of Object.entries(server.items)) {
     const l = items[id];
     if (v && v.kind === 'f' && !v.rawImg && l && l.rawImg) v.rawImg = l.rawImg;
@@ -3745,8 +3749,8 @@ async function enterOwnerFromCache(user) {
   try {
     if (safeStorage.get(LAST_UID_KEY) !== user.id) return false;
     let local = null;
-    try { const p = JSON.parse(safeStorage.get(STORAGE_KEY) || 'null'); if (p && p.items) local = p; } catch (e) {}
-    if (!local) { try { const d = await idbGetRecord('state', 'root'); if (d && d.items) local = d; } catch (e) {} }
+    try { const d = await idbGetRecord('state', 'root'); if (d && d.items) local = d; } catch (e) {}
+    if (!local) { try { const p = JSON.parse(safeStorage.get(STORAGE_KEY) || 'null'); if (p && p.items) local = p; } catch (e) {} }
     if (!local) return false;
     visitor = false; mode = 'record'; viewingSlug = '';
     document.body.classList.remove('visitor');
