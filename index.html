@@ -3507,6 +3507,7 @@ async function enterOwner(pre) {
   }
   items = state.items = state.items || {};
   safeStorage.set(LAST_UID_KEY, currentUser.id);
+  saveLocalCache();
   document.title = (state.title || 'Collection') + ' — Personal Archive';
   
 
@@ -3715,6 +3716,13 @@ render = function () { renderBase.apply(this, arguments); document.body.classLis
 
 /* ---------- 시작: 로그인 화면을 강제하지 않고, 공개 아카이브 → 내 아카이브 → 안내 화면 순으로 결정 ---------- */
 /* 내 아카이브: 기기 사본을 먼저 보여주고, 서버 데이터는 뒤에서 받아 맞춤 */
+function saveLocalCache() {
+  setTimeout(() => {
+    try { safeStorage.set(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    try { idbPutRecord('state', 'root', state); } catch (e) {}
+  }, 400);
+}
+function bootNote(t) { window.__bootNote = t; }
 function applyServerOwner(data, baseline) {
   setMine(data); updateAccountUI();
   const server = data.state;
@@ -3728,8 +3736,7 @@ function applyServerOwner(data, baseline) {
   try { same = JSON.stringify(server) === JSON.stringify(state); } catch (e) {}
   if (same) return;
   state = server; items = state.items;
-  try { safeStorage.set(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-  try { idbPutRecord('state', 'root', state); } catch (e) {}
+  saveLocalCache();
   document.title = (state.title || 'Collection') + ' — Personal Archive';
   applyBg();
   try { render(); } catch (e) { view = { n: 'home' }; selDay = null; render(); }
@@ -3758,17 +3765,25 @@ async function enterOwnerFromCache(user) {
   } catch (e) { return false; }
 }
 
+(function () {
+  const t0 = Date.now(), el = byId('bootLoading');
+  const iv = setInterval(() => {
+    if (!document.body.classList.contains('authboot')) { clearInterval(iv); return; }
+    if (el) el.textContent = (window.__bootNote || '불러오는 중') + '… ' + Math.floor((Date.now() - t0) / 1000) + '초';
+  }, 500);
+})();
 (async function boot() {
   try {
     if (!sb) { showLanding({ message: '서버 연결 라이브러리를 불러오지 못했습니다. 네트워크를 확인해 주세요.', error: true }); return; }
     const raw = (new URLSearchParams(location.search).get('archive') || '').trim();
     const slug = SLUG_RE.test(raw) ? raw : '';
     let session = null;
+    bootNote('로그인 확인 중');
     try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
     if (session) {
       currentUser = session.user;
       try {
-        if (!slug) { if (await enterOwnerFromCache(session.user)) return; await enterOwner(); return; }
+        if (!slug) { if (await enterOwnerFromCache(session.user)) return; bootNote('내 아카이브 받는 중'); await enterOwner(); return; }
         const cachedSlug = safeStorage.get(MY_SLUG_KEY);
         if (cachedSlug && cachedSlug !== slug) {
           // 남의 링크: 내 계정 조회를 기다리지 않고 바로 표시하고, 내 정보는 뒤에서 채움
