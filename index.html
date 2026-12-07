@@ -315,6 +315,9 @@ body.visitor .mode-pill{pointer-events:none}
 .mc .pd{background-size:cover;background-position:center;color:#fff;text-shadow:0 1px 3px #000;font-weight:600}
 .mc .pd::after{display:none}
 .mc.dp.compact-days div{min-height:24px}
+.mc.mc-s{font-size:10px;gap:1px;margin-top:4px}
+.mc.mc-s div{padding:1px 0}
+.mc.dp.compact-days.mc-s div{min-height:18px}
 .mc.dp.square-days{grid-template-rows:var(--calendar-rows)}
 .mc.dp.square-days div:not(.wd){aspect-ratio:1;min-height:0;padding:0;display:flex;align-items:center;justify-content:center}
 
@@ -1866,7 +1869,7 @@ function opHtml(){
           </div>
         </div>
       </div>
-      ${m.type === "cal" ? `<div class="grp"><div class="grp-t">달력 카드 썸네일</div><div class="btns"><button data-cthumbadd>${m.cthumb ? "썸네일 변경" : "썸네일 따로 추가"}</button>${m.cthumb ? '<button class="r" data-cthumbdel>삭제</button>' : ""}</div></div>` : ""}
+      ${m.type === "cal" ? `<div class="grp"><div class="grp-t">달력 카드 썸네일</div><div class="btns"><button data-cthumbadd>${m.cthumb ? "썸네일 변경" : "썸네일 따로 추가"}</button>${m.cthumb ? '<button class="r" data-cthumbdel>삭제</button>' : ""}</div><div class="grp-t" style="margin-top:10px">달력 크기</div><div class="chips">${[["", "자동"], ["s", "작게"], ["l", "크게"]].map(([k, l]) => `<button class="chip ${(m.cs || "") === k ? "on" : ""}" data-csz="${k}">${l}</button>`).join("")}</div></div>` : ""}
       <div class="grp">
         <div class="grp-t">카드에서 숨기기</div>
         <div class="chips">${chip("hT", "제목")}${chip("hB", m.type === "cal" ? "달력" : "본문")}${chip("hP", "사진")}</div>
@@ -2421,12 +2424,14 @@ function mini(id, m){
     const kk = key(y,mo,d), dk = m.dP !== false ? dayImg(id, m, kk) : null;
     g += `<div data-miniday="${kk}" data-minimemo="${id}" class="${d === n.getDate() ? "td" : ""} ${ds.has(kk) ? "hs" : ""} ${dk ? "pd" : ""}"${dk ? ` style="background-image:url(${dk})"` : ""}>${d}</div>`;
   }
-  const hasTopThumbnail = !m.hP && !!thumbKey(id, m);
-  const dayPhotoLayout = hasTopThumbnail ? "compact-days" : "square-days";
+  const hasTopThumbnail = !m.hP && m.thumb !== "none" && (!!m.cthumb || !!thumbKey(id, m));
+  const cs = m.cs === "s" || m.cs === "l" ? m.cs : "";
+  const compact = cs === "s" ? true : cs === "l" ? false : hasTopThumbnail;
+  const dayPhotoLayout = compact ? "compact-days" : "square-days";
   // 날짜 사진이 있는 캘린더는 주별 행 높이를 셀 너비와 같게 잡아 카드 전체가 자연스럽게 늘어나도록 함.
   const weekRows = Math.ceil((f + L) / 7);
   const calendarRows = `22px repeat(${weekRows}, calc((100cqw - 12px) / 7))`;
-  return `<div class="sub">${y}년 ${mo+1}월</div><div class="mc${m.dP !== false ? " dp " + dayPhotoLayout : ""}"${m.dP !== false && !hasTopThumbnail ? ` style="--calendar-rows:${calendarRows}"` : ""}>${g}</div>`;
+  return `<div class="sub">${y}년 ${mo+1}월</div><div class="mc${cs === "s" ? " mc-s" : ""}${m.dP !== false ? " dp " + dayPhotoLayout : ""}"${m.dP !== false && !compact ? ` style="--calendar-rows:${calendarRows}"` : ""}>${g}</div>`;
 }
 
 /* 통합 클릭 및 터치 이벤트 핸들러 */
@@ -3251,6 +3256,13 @@ document.addEventListener("keydown", e => {
 (function(){
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true; document.body.appendChild(inp);
   document.addEventListener('click', e => {
+    const sz = e.target.closest && e.target.closest('[data-csz]');
+    if (sz) {
+      e.stopImmediatePropagation();
+      const mm = items[view.id];
+      if (!visitor && mm) { mm.cs = sz.dataset.csz; persist(); render(); }
+      return;
+    }
     const b = e.target.closest && e.target.closest('[data-cthumbadd],[data-cthumbdel]');
     if (!b) return;
     e.stopImmediatePropagation();
@@ -3347,6 +3359,7 @@ function cleanItem(v) {
     }
     o.thumb = v.thumb === 'none' ? 'none' : idOrEmpty(v.thumb);
     o.cthumb = safeImg(v.cthumb);
+    o.cs = (v.cs === 's' || v.cs === 'l') ? v.cs : '';
     return o;
   }
   if (v.kind === 'v') {
