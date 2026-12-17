@@ -1044,7 +1044,7 @@ async function syncFromBackgroundDB(){
 
 applyBg();
       render();
-    } else {
+    } else if(!dbState || (dbState.savedAt || 0) <= (state.savedAt || 0)){
       await idbPutRecord("state", "root", state);
     }
   }catch(e){}
@@ -3428,17 +3428,6 @@ async function doSync() {
   if (error) throw error;
 }
 /* 기존 persist(로컬 저장)에 서버 저장을 덧붙임 — 방문자 모드에서는 절대 저장하지 않음 */
-const oldPersist = persist;
-persist = function () {
-  oldPersist();
-  if (currentUser && !visitor && myArchive) {
-    clearTimeout(window.__sbSyncTimer);
-    window.__sbSyncTimer = setTimeout(() => {
-      window.__sbSyncTimer = null;
-      syncArchive().catch(e => { if (Date.now() - lastSyncToast > 8000) { lastSyncToast = Date.now(); toast('서버 저장 실패: ' + (e.message || e)); } });
-    }, 900);
-  }
-};
 
 /* ---------- 방문자(읽기 전용) 방어: 편집 동작이 어떤 경로로든 실행되지 않도록 차단 ---------- */
 const MUTATING = '[data-newf],[data-editf],[data-delcat],[data-togglecatpub],[data-catmenu],[data-newm],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-delf],[data-addyt],[data-ytok],[data-ytdel],[data-bgbtn],[data-import],[data-reset],[data-chk],[data-ck],[data-opt],[data-pa],[data-thumb],[data-dthumb],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-tg],[data-tgpub],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-noimg],[data-setposter],[data-pickposter]';
@@ -3499,10 +3488,16 @@ function setMine(data) {
   myArchive = data.archive; myUsername = data.username || '';
   safeStorage.set(MY_SLUG_KEY, myArchive.slug); safeStorage.set(MY_NAME_KEY, myUsername);
 }
+/* 기기 사본(localStorage / IndexedDB) 중 savedAt이 더 최근인 쪽을 고른다. 동률이면 동기식으로 쓰는 localStorage 우선 */
+async function pickNewerLocal() {
+  let ls = null, db = null;
+  try { const p = JSON.parse(safeStorage.get(STORAGE_KEY) || 'null'); if (p && p.items) ls = p; } catch (e) {}
+  try { const d = await idbGetRecord('state', 'root'); if (d && d.items) db = d; } catch (e) {}
+  if (ls && db) return (db.savedAt || 0) > (ls.savedAt || 0) ? db : ls;
+  return ls || db || null;
+}
 async function loadLocalState() {
-  try { const p = JSON.parse(safeStorage.get(STORAGE_KEY) || 'null'); if (p && p.items) return p; } catch (e) {}
-  try { const d = await idbGetRecord('state', 'root'); if (d && d.items) return d; } catch (e) {}
-  return createSeedState();
+  return (await pickNewerLocal()) || createSeedState();
 }
 async function enterOwner(pre) {
   const wasVisitor = visitor;
@@ -3511,9 +3506,13 @@ async function enterOwner(pre) {
   visitor = false; mode = 'record'; viewingSlug = '';
   document.body.classList.remove('visitor');
   const server = data.state;
-  let isNew = false;
+  let isNew = false, needPush = false;
   if (server && typeof server === 'object' && server.items && typeof server.items === 'object') {
     state = server;
+    if (safeStorage.get(LAST_UID_KEY) === currentUser.id) {
+      const loc = await pickNewerLocal();
+      if (loc && (loc.savedAt || 0) > (server.savedAt || 0)) { state = loc; needPush = true; } // 기기 사본이 더 최신 → 서버를 덮어쓰지 않고 올림
+    }
   } else {
     isNew = true; // 새 계정: 이 기기에 있던 기존 로컬 아카이브를 첫 저장으로 올림 (다른 계정의 로컬 데이터는 올리지 않음)
     const lastUid = safeStorage.get(LAST_UID_KEY);
@@ -3528,7 +3527,7 @@ async function enterOwner(pre) {
 
 applyBg(); view = { n: 'home' }; selDay = null; render();
   showAppUI();
-  if (isNew) syncArchive().catch(e => toast('첫 저장 실패: ' + (e.message || e)));
+  if (isNew || needPush) syncArchive().catch(e => toast('서버 저장 실패: ' + (e.message || e) + ' · 이 기기에는 저장했어요'));
 }
 async function openPublic(slug) {
   const { data, error } = await sb.rpc('get_public_archive', { p_slug: slug });
@@ -3765,6 +3764,7 @@ function saveLocalDurably(markDirty) {
 }
 const __persistDurableBase = persist;
 persist = function () {
+  if (!visitor) state.savedAt = Math.max(Date.now(), (state.savedAt || 0) + 1); // 기기·서버 어느 쪽이 더 최신인지 비교하는 기준
   const result = __persistDurableBase.apply(this, arguments);
   if (!visitor) {
     localRevision++;
@@ -3802,17 +3802,37 @@ syncArchive = function () {
 function flushAllBeforeLeave() {
   if (visitor) return;
   try { flushEditor(); } catch (e) {}
-  saveLocalDurably(!!(currentUser && !visitor && myArchive));
+  saveLocalDurably(false);
   if (currentUser && !visitor && myArchive) {
-    clearTimeout(window.__sbSyncTimer);
-    window.__sbSyncTimer = null;
-    // pagehide에서는 완료를 보장할 수 없지만, 화면이 숨겨질 때 서버 동기화를 즉시 시작한다.
-    syncArchive().catch(() => {});
+    // 아직 서버에 못 올린 변경이 있을 때만 올린다. (변경 없는 오래된 화면이 서버를 덮어쓰지 않게)
+    // 도중에 끊기면 미동기화 표시가 남아 있어 다음 실행 때 savedAt 비교 후 다시 올린다.
+    if (safeStorage.get(localDirtyKey())) {
+      clearTimeout(window.__sbSyncTimer);
+      window.__sbSyncTimer = null;
+      syncArchive().catch(() => {});
+    }
   }
+}
+function retryDirtySync() {
+  if (visitor || !currentUser || !myArchive || !safeStorage.get(localDirtyKey())) return;
+  syncArchive().catch(e => {
+    if (Date.now() - lastSyncToast > 8000) { lastSyncToast = Date.now(); toast('서버 저장 실패: ' + (e.message || e) + ' · 이 기기에는 저장했어요'); }
+  });
+}
+/* 번갈아 쓰는 기기용: 앱으로 돌아오면 서버를 한 번 확인해서 더 최신이면 받아오고, 이 기기가 더 최신이면 올린다 */
+let __lastPull = 0, __pulling = false;
+function pullServerIfNewer() {
+  if (visitor || !currentUser || !myArchive || __pulling || window.__sbSyncTimer) return;
+  if (Date.now() - __lastPull < 30000) return;
+  __lastPull = Date.now(); __pulling = true;
+  fetchMine(true).then(d => applyServerOwner(d)).catch(() => {}).finally(() => { __pulling = false; });
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') flushAllBeforeLeave();
+  else pullServerIfNewer();
 });
+window.addEventListener('pageshow', e => { if (e.persisted) pullServerIfNewer(); });
+window.addEventListener('online', retryDirtySync);
 window.addEventListener('pagehide', flushAllBeforeLeave);
 window.addEventListener('beforeunload', flushAllBeforeLeave);
 // 모바일 키보드/한글 조합 입력의 마지막 변경도 상태에 반영한다.
@@ -3825,10 +3845,18 @@ function applyServerOwner(data, baseline) {
   setMine(data); updateAccountUI();
   const server = data.state;
   const hasUnsyncedLocal = !!(currentUser && safeStorage.get(localDirtyKey()));
-  if (hasUnsyncedLocal || window.__userEdit || !(server && typeof server === 'object' && server.items)) {
+  const serverOk = !!(server && typeof server === 'object' && server.items);
+  const sAt = serverOk ? (server.savedAt || 0) : 0, lAt = state.savedAt || 0;
+  let pushLocal;
+  if (!serverOk) pushLocal = true;
+  else if (lAt > sAt) pushLocal = true;            // 기기 사본이 더 최신
+  else if (sAt > lAt) pushLocal = false;           // 서버가 더 최신
+  else pushLocal = hasUnsyncedLocal || (lAt === 0 && !!window.__userEdit); // 시각 정보가 없거나 같을 때만 기존 방식
+  if (pushLocal) {
     syncArchive().catch(e => toast('서버 저장 실패: ' + (e.message || e) + ' · 이 기기에는 저장했어요'));
     return;
   }
+  if (hasUnsyncedLocal) safeStorage.set(localDirtyKey(), '');
   for (const [id, v] of Object.entries(server.items)) {
     const l = items[id];
     if (v && v.kind === 'f' && !v.rawImg && l && l.rawImg) v.rawImg = l.rawImg;
@@ -3846,9 +3874,7 @@ function applyServerOwner(data, baseline) {
 async function enterOwnerFromCache(user) {
   try {
     if (safeStorage.get(LAST_UID_KEY) !== user.id) return false;
-    let local = null;
-    try { const d = await idbGetRecord('state', 'root'); if (d && d.items) local = d; } catch (e) {}
-    if (!local) { try { const p = JSON.parse(safeStorage.get(STORAGE_KEY) || 'null'); if (p && p.items) local = p; } catch (e) {} }
+    const local = await pickNewerLocal();
     if (!local) return false;
     visitor = false; mode = 'record'; viewingSlug = '';
     document.body.classList.remove('visitor');
