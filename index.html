@@ -3439,13 +3439,6 @@ persist = function () {
     }, 900);
   }
 };
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && window.__sbSyncTimer && currentUser && !visitor) {
-    clearTimeout(window.__sbSyncTimer); window.__sbSyncTimer = null;
-    try { flushEditor(); } catch (e) {}
-    syncArchive().catch(() => {});
-  }
-});
 
 /* ---------- 방문자(읽기 전용) 방어: 편집 동작이 어떤 경로로든 실행되지 않도록 차단 ---------- */
 const MUTATING = '[data-newf],[data-editf],[data-delcat],[data-togglecatpub],[data-catmenu],[data-newm],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-delf],[data-addyt],[data-ytok],[data-ytdel],[data-bgbtn],[data-import],[data-reset],[data-chk],[data-ck],[data-opt],[data-pa],[data-thumb],[data-dthumb],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-tg],[data-tgpub],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-noimg],[data-setposter],[data-pickposter]';
@@ -3739,20 +3732,103 @@ render = function () { renderBase.apply(this, arguments); document.body.classLis
 /* ---------- 시작: 로그인 화면을 강제하지 않고, 공개 아카이브 → 내 아카이브 → 안내 화면 순으로 결정 ---------- */
 /* 내 아카이브: 기기 사본을 먼저 보여주고, 서버 데이터는 뒤에서 받아 맞춤 */
 function saveLocalCache() {
-  setTimeout(() => {
-    try { if (!safeStorage.set(STORAGE_KEY, JSON.stringify(state))) { try { localStorage.removeItem(STORAGE_KEY); } catch (x) {} } } catch (e) {}
-    try { idbPutRecord('state', 'root', state); } catch (e) {}
-  }, 400);
+  // 서버에서 상태를 받아온 경우에도 먼저 기기 저장소에 즉시 반영한다.
+  try { safeStorage.set(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  try { idbPutRecord('state', 'root', JSON.parse(JSON.stringify(state))); } catch (e) {}
 }
 let __lastInput = 0;
 ['pointerdown', 'keydown', 'input'].forEach(t => document.addEventListener(t, () => { __lastInput = Date.now(); }, true));
 const __persist2 = persist;
 persist = function () { if (Date.now() - __lastInput < 2500) window.__userEdit = true; return __persist2.apply(this, arguments); };
+
+/* 저장 안정성 보강: 즉시 로컬 스냅샷 + 순차 IndexedDB 백업 + 서버 미동기화 표시 */
+const LOCAL_DIRTY_PREFIX = 'personal_archive_dirty_v1_';
+let localRevision = 0;
+let localWriteQueue = Promise.resolve();
+function localDirtyKey() { return LOCAL_DIRTY_PREFIX + (currentUser && currentUser.id ? currentUser.id : ''); }
+function saveLocalDurably(markDirty) {
+  if (visitor) return;
+  state.items = items;
+  let snapshot;
+  try { snapshot = JSON.stringify(state); } catch (e) { return; }
+  // localStorage 쓰기는 동기식이므로 페이지가 닫히기 전에 우선 완료한다.
+  const ok = safeStorage.set(STORAGE_KEY, snapshot);
+  if (markDirty && currentUser && !visitor) safeStorage.set(localDirtyKey(), String(Date.now()));
+  const copy = snapshot;
+  localWriteQueue = localWriteQueue.catch(() => {}).then(async () => {
+    try { await idbPutRecord('state', 'root', JSON.parse(copy)); } catch (e) {}
+  });
+  if (!ok && !window.__localSaveWarned) {
+    window.__localSaveWarned = true;
+    try { toast('기기 저장소에 기록하지 못했어요. 내용을 복사해 백업해 주세요.'); } catch (e) {}
+  }
+}
+const __persistDurableBase = persist;
+persist = function () {
+  const result = __persistDurableBase.apply(this, arguments);
+  if (!visitor) {
+    localRevision++;
+    saveLocalDurably(!!(currentUser && !visitor && myArchive));
+    if (currentUser && !visitor && myArchive) {
+      clearTimeout(window.__sbSyncTimer);
+      window.__sbSyncTimer = setTimeout(() => {
+        window.__sbSyncTimer = null;
+        syncArchive().catch(e => {
+          if (Date.now() - lastSyncToast > 8000) {
+            lastSyncToast = Date.now();
+            toast('서버 저장 실패: ' + (e.message || e) + ' · 이 기기에는 저장했어요');
+          }
+        });
+      }, 450);
+    }
+  }
+  return result;
+};
+
+// 서버 저장이 끝난 시점에도 그 사이 새 편집이 없었을 때만 미동기화 표시를 해제한다.
+const __syncArchiveDurableBase = syncArchive;
+syncArchive = function () {
+  const startedAtRevision = localRevision;
+  const startedUid = currentUser && currentUser.id;
+  const job = __syncArchiveDurableBase.apply(this, arguments);
+  return job.then(result => {
+    if (startedUid && currentUser && currentUser.id === startedUid && startedAtRevision === localRevision && myArchive && !visitor) {
+      safeStorage.set(localDirtyKey(), '');
+    }
+    return result;
+  });
+};
+
+function flushAllBeforeLeave() {
+  if (visitor) return;
+  try { flushEditor(); } catch (e) {}
+  saveLocalDurably(!!(currentUser && !visitor && myArchive));
+  if (currentUser && !visitor && myArchive) {
+    clearTimeout(window.__sbSyncTimer);
+    window.__sbSyncTimer = null;
+    // pagehide에서는 완료를 보장할 수 없지만, 화면이 숨겨질 때 서버 동기화를 즉시 시작한다.
+    syncArchive().catch(() => {});
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushAllBeforeLeave();
+});
+window.addEventListener('pagehide', flushAllBeforeLeave);
+window.addEventListener('beforeunload', flushAllBeforeLeave);
+// 모바일 키보드/한글 조합 입력의 마지막 변경도 상태에 반영한다.
+document.addEventListener('compositionend', e => {
+  const editor = e.target && e.target.closest && e.target.closest('.rich-editor[contenteditable="true"]');
+  if (editor) setTimeout(() => { try { flushEditor(); saveLocalDurably(!!(currentUser && !visitor && myArchive)); } catch (x) {} }, 0);
+});
 function bootNote(t) { window.__bootNote = t; }
 function applyServerOwner(data, baseline) {
   setMine(data); updateAccountUI();
   const server = data.state;
-  if (window.__userEdit || !(server && typeof server === 'object' && server.items)) { syncArchive().catch(() => {}); return; }
+  const hasUnsyncedLocal = !!(currentUser && safeStorage.get(localDirtyKey()));
+  if (hasUnsyncedLocal || window.__userEdit || !(server && typeof server === 'object' && server.items)) {
+    syncArchive().catch(e => toast('서버 저장 실패: ' + (e.message || e) + ' · 이 기기에는 저장했어요'));
+    return;
+  }
   for (const [id, v] of Object.entries(server.items)) {
     const l = items[id];
     if (v && v.kind === 'f' && !v.rawImg && l && l.rawImg) v.rawImg = l.rawImg;
