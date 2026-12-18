@@ -649,6 +649,12 @@ body.authboot #bootLoading{display:flex}
 .ord-no{position:absolute;top:6px;left:6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:none;align-items:center;justify-content:center}
 .ord-item.on .ord-no{display:inline-flex}
 .ordsh .btns button[disabled]{opacity:.4}
+
+/* 휴지통 전용 목록: 일반 메모 카드는 absolute 메이슨리 배치이므로 여기서는 별도 레이아웃 사용 */
+.trash-list{display:flex;flex-direction:column;gap:10px;margin:12px 16px 24px}
+.trash-item{position:relative!important;inset:auto!important;width:100%;min-height:76px;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;overflow:visible}
+.trash-item-info{min-width:0;overflow-wrap:anywhere}
+.trash-item-actions{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
 </style>
 </head>
 <body class="authboot">
@@ -1359,7 +1365,7 @@ function renderHome(a){
 function renderTrash(a){
   const rows = Object.entries(items).filter(([,v]) => v && v.deletedAt).sort((x,y) => y[1].deletedAt-x[1].deletedAt);
   a.innerHTML = `<div class="top-nav"><div class="nav-left"><button class="nav-back" data-home aria-label="홈으로">‹</button><h1 class="nav-title">휴지통</h1></div><div class="nav-actions"><button data-emptytrash ${rows.length ? "" : "disabled"}>비우기</button></div></div>
-  <div class="memo-grid">${rows.map(([id,v]) => { const label = v.kind === "f" ? (v.n || "카테고리") : v.kind === "m" ? (v.title || (v.type === "cal" ? "캘린더" : "메모")) : v.kind === "p" ? "사진" : v.kind === "v" ? "영상" : v.kind === "yt" ? "YouTube 링크" : "항목"; return `<div class="m" style="padding:14px;display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="min-width:0"><strong>${esc(label)}</strong><small style="display:block;color:var(--muted)">${dateLbl(v.deletedAt)}</small></div><div style="display:flex;gap:6px;flex-shrink:0"><button data-restore="${id}">복구</button><button class="danger" data-purge="${id}">영구 삭제</button></div></div>`; }).join("") || `<div class="empty-msg">휴지통이 비어 있어요.</div>`}</div>`;
+  <div class="trash-list">${rows.map(([id,v]) => { const label = v.kind === "f" ? (v.n || "카테고리") : v.kind === "m" ? (v.title || (v.type === "cal" ? "캘린더" : "메모")) : v.kind === "p" ? "사진" : v.kind === "v" ? "영상" : v.kind === "yt" ? "YouTube 링크" : "항목"; return `<div class="trash-item"><div class="trash-item-info"><strong>${esc(label)}</strong><small style="display:block;color:var(--muted)">${dateLbl(v.deletedAt)}</small></div><div class="trash-item-actions"><button data-restore="${id}">복구</button><button class="danger" data-purge="${id}">영구 삭제</button></div></div>`; }).join("") || `<div class="empty-msg">휴지통이 비어 있어요.</div>`}</div>`;
 }
 
 /* 2. 카테고리 상세 화면 */
