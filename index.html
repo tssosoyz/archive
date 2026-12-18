@@ -1066,7 +1066,7 @@ async function cloudFlush(){
   try{
     const want = {};
     want[META_ID] = JSON.stringify(await slim({ title:state.title || "", subtitle:state.subtitle || "", bg:state.bg || "" }));
-    for(const [id, v] of Object.entries(items)){ if(v) want[id] = JSON.stringify(await slim(v)); }
+    for(const [id, v] of Object.entries(items)){ if(v && !v.deletedAt) want[id] = JSON.stringify(await slim(v)); }
     for(const [id, str] of Object.entries(want)){
       if(cloud.last[id] === str) continue;
       try{ await cloud.col.doc(id).set(JSON.parse(str)); cloud.last[id] = str; }
@@ -1136,7 +1136,7 @@ async function publishExhibit(){
     const want = {};
     want[META_ID] = { title:state.title || "", subtitle:state.subtitle || "", bg:state.bg || "" };
     for(const [id, v] of Object.entries(items)){
-      if(!v) continue;
+      if(!v || v.deletedAt) continue;
       if(fs.has(id)) want[id] = { ...v, rawImg:"" };
       else if(ms.has(id)) want[id] = v;
       else if((v.kind === "p" || v.kind === "v" || v.kind === "yt") && ms.has(v.m)) want[id] = v;
@@ -1214,10 +1214,9 @@ function save(id, d){
   persist();
 }
 function del(id){
-  if(items[id] && items[id].kind === "v"){
-    idbDeleteRecord("videos", id);
-  }
-  delete items[id];
+  const item = items[id];
+  if(!item) return;
+  item.deletedAt = Date.now();
   persist();
 }
 
@@ -1225,11 +1224,11 @@ const isExhibit = () => mode === "exhibit";
 const isMedia = v => v && (v.kind === "p" || v.kind === "v" || v.kind === "yt");
 
 const folders = () => Object.entries(items)
-  .filter(([,v]) => v && v.kind === "f" && (!isExhibit() || v.public !== false))
+  .filter(([,v]) => v && !v.deletedAt && v.kind === "f" && (!isExhibit() || v.public !== false))
   .sort((a,b) => (a[1].s ?? 1e9) - (b[1].s ?? 1e9) || a[1].t - b[1].t);
 
 const memos = f => Object.entries(items)
-  .filter(([,v]) => v && v.kind === "m" && v.f === f && (!isExhibit() || v.public !== false))
+  .filter(([,v]) => v && !v.deletedAt && v.kind === "m" && v.f === f && (!isExhibit() || v.public !== false))
   .sort((a,b) => ((a[1].o ?? 1e9) - (b[1].o ?? 1e9)) || (b[1].u - a[1].u));
 
 function toast(t){
@@ -1274,6 +1273,7 @@ function render(){
 
   if(view.n === "home") renderHome(a);
   else if(view.n === "folder") renderFolder(a);
+  else if(view.n === "trash") renderTrash(a);
   else renderMemo(a);
 
   if(sheet){
@@ -1348,10 +1348,18 @@ function renderHome(a){
       ${editable ? `<p class="hint">카드를 길게 눌러 순서 변경 · ⋯ 메뉴에서 사진 회전/자르기 및 공개 설정</p>` : `<p class="hint">공개로 설정된 카테고리와 기록만 전시됩니다</p>`}
     </main>
     ${editable ? `<div class="bottom-toolbar">
+      <button data-trashview>휴지통 (${Object.values(items).filter(v => v && v.deletedAt).length})</button>
       <button data-bgbtn>배경 변경</button>
       <button data-reset style="color:var(--danger)">초기화</button>
     </div>` : ""}
   `;
+}
+
+/* 휴지통: 삭제된 항목은 30일 자동 삭제하지 않고 사용자가 직접 영구 삭제할 때까지 보관 */
+function renderTrash(a){
+  const rows = Object.entries(items).filter(([,v]) => v && v.deletedAt).sort((x,y) => y[1].deletedAt-x[1].deletedAt);
+  a.innerHTML = `<div class="top-nav"><div class="nav-left"><button class="nav-back" data-home aria-label="홈으로">‹</button><h1 class="nav-title">휴지통</h1></div><div class="nav-actions"><button data-emptytrash ${rows.length ? "" : "disabled"}>비우기</button></div></div>
+  <div class="memo-grid">${rows.map(([id,v]) => { const label = v.kind === "f" ? (v.n || "카테고리") : v.kind === "m" ? (v.title || (v.type === "cal" ? "캘린더" : "메모")) : v.kind === "p" ? "사진" : v.kind === "v" ? "영상" : v.kind === "yt" ? "YouTube 링크" : "항목"; return `<div class="m" style="padding:14px;display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="min-width:0"><strong>${esc(label)}</strong><small style="display:block;color:var(--muted)">${dateLbl(v.deletedAt)}</small></div><div style="display:flex;gap:6px;flex-shrink:0"><button data-restore="${id}">복구</button><button class="danger" data-purge="${id}">영구 삭제</button></div></div>`; }).join("") || `<div class="empty-msg">휴지통이 비어 있어요.</div>`}</div>`;
 }
 
 /* 2. 카테고리 상세 화면 */
@@ -2370,13 +2378,11 @@ function dateLbl(t){
 
 /* 캘린더 & 사진/영상/유튜브 갤러리 헬퍼 */
 function delMemo(id){
+  const now = Date.now();
+  if(items[id]) items[id].deletedAt = now;
   Object.entries(items).forEach(([k, v]) => {
-    if(isMedia(v) && v.m === id){
-      if(v.kind === "v") idbDeleteRecord("videos", k);
-      delete items[k];
-    }
+    if(isMedia(v) && v.m === id) v.deletedAt = now;
   });
-  delete items[id];
   persist();
 }
 function daySet(id, m){
@@ -2389,7 +2395,7 @@ function photos(id, d){
   const isCal = mm && mm.type === "cal";
   const dtk = isCal ? dayThumbKey(id, mm, d) : null;
   const tk = thumbKey(id, items[id]);
-  const ps = Object.entries(items).filter(([,v]) => isMedia(v) && v.m === id && v.d === d).sort((a,b) => a[1].u - b[1].u);
+  const ps = Object.entries(items).filter(([,v]) => isMedia(v) && !v.deletedAt && v.m === id && v.d === d).sort((a,b) => a[1].u - b[1].u);
   const editable = !isExhibit();
   if(!ps.length && !editable) return "";
   const firstR = (ps[0] && ps[0][1] && ps[0][1].r) ? ps[0][1].r : 1;
@@ -2452,11 +2458,19 @@ document.addEventListener("click", async e => {
     }
   }
 
-  const t = e.target.closest("[data-togglemulti],[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-ordtap],[data-ordreset],[data-ordkeep],[data-ordok],[data-ordcancel],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbstep],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],[data-cancelmulti],[data-deletemulti],.sh");
+  const t = e.target.closest("[data-togglemulti],[data-togglemode],[data-addmenu],[data-catmenu],[data-catid],[data-togglecatpub],[data-delcat],[data-newf],[data-editf],[data-setratio],[data-rot],[data-resetcrop],[data-shetpub],[data-pick],[data-noimg],[data-delf],[data-close],[data-ok],[data-home],[data-newm],[data-miniday],[data-memo],[data-back],[data-wide],[data-delm],[data-delp],[data-chgp],[data-hr],[data-hrdel],[data-ordtap],[data-ordreset],[data-ordkeep],[data-ordok],[data-ordcancel],[data-ck],[data-chk],[data-fill],[data-opt],[data-tg],[data-tgpub],[data-dthumb],[data-pa],[data-playv],[data-lb],[data-lbstep],[data-lbthumb],[data-lbdthumb],[data-lbdel],[data-closelb],[data-thumb],[data-cyes],[data-cno],[data-mv],[data-day],[data-bgbtn],[data-export],[data-import],[data-reset],[data-addyt],[data-ytok],[data-ytdel],[data-setposter],[data-pickposter],[data-cancelmulti],[data-deletemulti],[data-trashview],[data-restore],[data-purge],[data-emptytrash],.sh");
   if(!t) return;
   const d = t.dataset;
 
-  if(d.togglemulti !== undefined){
+  if(d.trashview !== undefined){ view = { n:"trash" }; }
+  else if(d.restore){
+    const v = items[d.restore];
+    if(v){ delete v.deletedAt; if(v.kind === "f"){ const memoIds = new Set(); Object.entries(items).forEach(([mid,x]) => { if(x && x.kind === "m" && x.f === d.restore){ delete x.deletedAt; memoIds.add(mid); } }); Object.values(items).forEach(x => { if(x && isMedia(x) && memoIds.has(x.m)) delete x.deletedAt; }); } if(v.kind === "m"){ Object.values(items).forEach(x => { if(x && isMedia(x) && x.m === d.restore) delete x.deletedAt; }); } persist(); toast("휴지통에서 복구했어요"); }
+  }
+  else if(d.purge){
+    const id = d.purge; cf = { m:"이 항목을 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다.", fn:() => { const v=items[id]; if(v && v.kind === "f"){ Object.entries(items).forEach(([k,x]) => { if(x && (x.f === id || x.m === id)){ if(x.kind === "v") idbDeleteRecord("videos",k); delete items[k]; } }); } else if(v && v.kind === "m"){ Object.entries(items).forEach(([k,x]) => { if(x && isMedia(x) && x.m === id){ if(x.kind === "v") idbDeleteRecord("videos",k); delete items[k]; } }); } if(v && v.kind === "v") idbDeleteRecord("videos",id); delete items[id]; persist(); render(); } }; }
+  else if(d.emptytrash !== undefined){ cf = { m:"휴지통의 모든 항목을 영구 삭제할까요? 복구할 수 없습니다.", fn:() => { Object.entries(items).forEach(([k,v]) => { if(v && v.deletedAt){ if(v.kind === "v") idbDeleteRecord("videos",k); delete items[k]; } }); persist(); render(); } }; }
+  else if(d.togglemulti !== undefined){
     multiMode = !multiMode;
     multiSelected.clear();
     toast(multiMode ? "삭제할 메모를 선택하세요" : "선택 모드를 종료했습니다");
