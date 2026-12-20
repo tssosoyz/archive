@@ -670,9 +670,13 @@ body.authboot #bootLoading{display:flex}
   top:0;
   align-items:flex-start;
   padding:calc(env(safe-area-inset-top,0px) + 6px) 14px 22px;
-  background:linear-gradient(to bottom,rgba(var(--strip-rgb,255,255,255),1) 0%,rgba(var(--strip-rgb,255,255,255),.96) 60%,rgba(var(--strip-rgb,255,255,255),0) 100%);
+  background:none;
   border-bottom:0;
   backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+#accountStrip::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(var(--strip-rgb,255,255,255),1) 0%,rgba(var(--strip-rgb,255,255,255),.96) 60%,rgba(var(--strip-rgb,255,255,255),0) 100%);
 }
 .acct-leading{flex:0 0 auto}
 .acct-menu-icon{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.78);box-shadow:0 1px 6px rgba(0,0,0,.1)}
@@ -688,7 +692,7 @@ body.visitor #stripTitle{display:none}
 .acct-sep{height:1px;background:var(--line);margin:6px 4px}
 
 /* 사진 배경: 흰색으로 덮지 않고 사진이 비치게, 흐림 + 서서히 사라지는 마스크 */
-html.bg-photo #accountStrip{
+html.bg-photo #accountStrip::before{
   background:linear-gradient(to bottom,rgba(255,255,255,.28),rgba(255,255,255,.1));
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   -webkit-mask-image:linear-gradient(to bottom,#000 62%,transparent 100%);
@@ -697,9 +701,9 @@ html.bg-photo #accountStrip{
 
 /* 홈: 큰 제목은 같이 스크롤되고, 올리면 위 바에 작은 제목이 뜸 */
 .home-top{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-.home-head{padding:4px 18px 2px}
+.home-head{padding:20px 18px 2px}
 .home-page{padding-bottom:12px}
-.cat-grid{min-height:0;margin-top:14px}
+.cat-grid{min-height:0;margin-top:0}
 .on-home .shell{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
 
 /* 시트가 열리면 상단 바를 숨기고, 제목이 항상 보이게 */
@@ -1425,7 +1429,7 @@ function renderHome(a){
     <main class="home-page">
       <section class="cat-grid" id="catGrid">${cards}</section>
       ${fs.length ? "" : `<div class="empty-msg">${isExhibit() ? "현재 전시 중인 공개 카테고리가 없습니다." : "＋ 버튼을 눌러 첫 카테고리를 만들어 보세요."}</div>`}
-      ${editable ? `<p class="hint">카드를 길게 눌러 순서 변경 · ⋯ 메뉴에서 사진 회전/자르기 및 공개 설정</p>` : `<p class="hint">공개로 설정된 카테고리와 기록만 전시됩니다</p>`}
+      ${editable ? "" : `<p class="hint">공개로 설정된 카테고리와 기록만 전시됩니다</p>`}
     </main>
   `;
 }
@@ -4063,6 +4067,29 @@ async function enterOwnerFromCache(user) {
   const app = byId('app');
   if(app) new MutationObserver(updateStripTitle).observe(app, { childList: true });
   updateStripTitle();
+})();
+
+/* ---------- 카테고리 묶음의 세로 중앙을 화면 중앙에 맞추기 ---------- */
+(function(){
+  function centerCats(){
+    const g = byId('catGrid'), head = document.querySelector('.home-head');
+    if(!g || !head || view.n !== 'home') return;
+    g.style.marginTop = '0px';
+    const headBottom = head.getBoundingClientRect().bottom + window.scrollY;
+    const want = window.innerHeight / 2 - g.offsetHeight / 2;
+    g.style.marginTop = Math.max(16, want - headBottom) + 'px';
+  }
+  let ro = null;
+  function watch(){
+    centerCats();
+    const g = byId('catGrid');
+    if(ro) ro.disconnect();
+    if(g && 'ResizeObserver' in window){ ro = new ResizeObserver(centerCats); ro.observe(g); }
+  }
+  window.addEventListener('resize', centerCats);
+  const app = byId('app');
+  if(app) new MutationObserver(watch).observe(app, { childList: true });
+  watch();
 })();
 </script>
 </body>
