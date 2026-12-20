@@ -665,6 +665,40 @@ body.authboot #bootLoading{display:flex}
 .trash-item{position:relative!important;inset:auto!important;width:100%;min-height:76px;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;overflow:visible}
 .trash-item-info{min-width:0;overflow-wrap:anywhere}
 .trash-item-actions{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+/* ===== 메인 UI 개편: 투명 상단 바 · 부드러운 타이틀 · 메뉴 정리 ===== */
+#accountStrip{
+  top:0;
+  align-items:flex-start;
+  padding:calc(env(safe-area-inset-top,0px) + 6px) 14px 22px;
+  background:linear-gradient(to bottom,rgba(255,255,255,.94) 0%,rgba(255,255,255,.82) 52%,rgba(255,255,255,0) 100%);
+  border-bottom:0;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.acct-leading{flex:0 0 auto}
+.acct-menu-icon{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.78);box-shadow:0 1px 6px rgba(0,0,0,.1)}
+#globalMode .mode-pill{height:34px;padding:0 13px;background:rgba(255,255,255,.78);box-shadow:0 1px 6px rgba(0,0,0,.1);border-color:transparent}
+#globalMode .mode-pill.exhibit{background:var(--ink);border-color:var(--ink)}
+#acctLabel{display:none}
+body.visitor .acct-leading{flex:1}
+body.visitor #acctLabel{display:block;line-height:34px}
+#stripTitle{flex:1;min-width:0;text-align:center;font-size:15px;font-weight:700;line-height:34px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);opacity:0;transition:opacity .18s ease}
+body.strip-title-on #stripTitle{opacity:1}
+body.visitor #stripTitle{display:none}
+#acctMenu{top:calc(env(safe-area-inset-top,0px) + 46px)}
+#acctMenu [hidden]{display:none!important}
+.acct-sep{height:1px;background:var(--line);margin:6px 4px}
+
+/* 홈: 큰 제목은 같이 스크롤되고, 올리면 위 바에 작은 제목이 뜸 */
+.home-top{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.home-head{padding:4px 18px 2px}
+.home-page{padding-bottom:12px}
+.cat-grid{min-height:0;margin-top:14px}
+.on-home .shell{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+
+/* 시트가 열리면 상단 바를 숨기고, 제목이 항상 보이게 */
+body:has(.sh) #accountStrip{visibility:hidden}
+.sh>div{max-height:min(92dvh,calc(100dvh - env(safe-area-inset-top,0px) - 16px))}
+.sh>div>h3:first-child{position:sticky;top:-20px;z-index:2;background:var(--card);margin:-20px -20px 0;padding:20px 20px 10px}
 </style>
 </head>
 <body class="authboot">
@@ -676,15 +710,25 @@ body.authboot #bootLoading{display:flex}
       <button type="button" class="acct-btn dark" id="acctLoginBtn" hidden>로그인 / 가입</button>
       <span id="acctLabel"></span>
     </div>
+    <div id="stripTitle" aria-hidden="true"></div>
     <div id="globalMode"></div>
     <div id="acctMenu" hidden>
       <div class="acct-id" id="acctMenuId"></div>
       <button type="button" id="acctMine">내 아카이브로 이동</button>
       <button type="button" id="acctCopy">공유 링크 복사</button>
       <button type="button" id="acctTogglePublic">공개 중 · 비공개로 전환</button>
+      <div id="acctManage">
+        <div class="acct-sep"></div>
+        <button type="button" id="acctTrash" data-trashview>휴지통</button>
+        <button type="button" id="acctBg" data-bgbtn>배경 변경</button>
+      </div>
+      <div class="acct-sep"></div>
       <button type="button" id="acctExport" data-export>백업 파일 내보내기</button>
       <button type="button" id="acctImport" data-import>백업 파일 불러오기</button>
+      <div class="acct-sep"></div>
       <button type="button" id="acctLogout" class="danger">로그아웃</button>
+      <div class="acct-sep" id="acctResetSep"></div>
+      <button type="button" id="acctReset" class="danger" data-reset>초기화</button>
     </div>
   </div>
   <div id="bgveil"></div>
@@ -1286,6 +1330,11 @@ function render(){
   if(!a) return;
   const globalMode = byId("globalMode");
   if(globalMode) globalMode.innerHTML = modeSwitchHtml();
+  document.body.classList.toggle("on-home", view.n === "home");
+  const trashBtn = byId("acctTrash");
+  if(trashBtn) trashBtn.textContent = `휴지통 (${Object.values(items).filter(v => v && v.deletedAt).length})`;
+  const canManage = !isExhibit() && !visitor;
+  ["acctManage","acctReset","acctResetSep"].forEach(id => { const el = byId(id); if(el) el.hidden = !canManage; });
 
   if(view.n === "home") renderHome(a);
   else if(view.n === "folder") renderFolder(a);
@@ -1363,11 +1412,6 @@ function renderHome(a){
       ${fs.length ? "" : `<div class="empty-msg">${isExhibit() ? "현재 전시 중인 공개 카테고리가 없습니다." : "＋ 버튼을 눌러 첫 카테고리를 만들어 보세요."}</div>`}
       ${editable ? `<p class="hint">카드를 길게 눌러 순서 변경 · ⋯ 메뉴에서 사진 회전/자르기 및 공개 설정</p>` : `<p class="hint">공개로 설정된 카테고리와 기록만 전시됩니다</p>`}
     </main>
-    ${editable ? `<div class="bottom-toolbar">
-      <button data-trashview>휴지통 (${Object.values(items).filter(v => v && v.deletedAt).length})</button>
-      <button data-bgbtn>배경 변경</button>
-      <button data-reset style="color:var(--danger)">초기화</button>
-    </div>` : ""}
   `;
 }
 
@@ -3982,6 +4026,27 @@ async function enterOwnerFromCache(user) {
   } catch (e) {
     showLanding({ message: '연결 오류: ' + ((e && e.message) || e), error: true });
   }
+})();
+
+/* ---------- 홈 스크롤 시 상단 작은 제목 ---------- */
+(function(){
+  const strip = () => byId('accountStrip');
+  function updateStripTitle(){
+    const t = byId('stripTitle'); if(!t) return;
+    const h = byId('homeTitle');
+    let on = false;
+    if(view.n === 'home' && h){
+      const limit = (strip() ? strip().offsetHeight : 60) - 8;
+      on = h.getBoundingClientRect().bottom < limit;
+    }
+    t.textContent = (state && state.title) || 'Collection';
+    document.body.classList.toggle('strip-title-on', on);
+  }
+  window.addEventListener('scroll', updateStripTitle, { passive: true });
+  window.addEventListener('resize', updateStripTitle);
+  const app = byId('app');
+  if(app) new MutationObserver(updateStripTitle).observe(app, { childList: true });
+  updateStripTitle();
 })();
 </script>
 </body>
