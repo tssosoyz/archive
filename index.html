@@ -687,6 +687,14 @@ body.visitor #stripTitle{display:none}
 #acctMenu [hidden]{display:none!important}
 .acct-sep{height:1px;background:var(--line);margin:6px 4px}
 
+/* 사진 배경: 흰색으로 덮지 않고 사진이 비치게, 흐림 + 서서히 사라지는 마스크 */
+html.bg-photo #accountStrip{
+  background:linear-gradient(to bottom,rgba(255,255,255,.28),rgba(255,255,255,.1));
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  -webkit-mask-image:linear-gradient(to bottom,#000 62%,transparent 100%);
+  mask-image:linear-gradient(to bottom,#000 62%,transparent 100%);
+}
+
 /* 홈: 큰 제목은 같이 스크롤되고, 올리면 위 바에 작은 제목이 뜸 */
 .home-top{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 .home-head{padding:4px 18px 2px}
@@ -1322,6 +1330,7 @@ function applyBg(){
     rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(",");
   }
   document.documentElement.style.setProperty("--strip-rgb", rgb);
+  document.documentElement.classList.toggle("bg-photo", !!state.bg);
 }
 
 function modeSwitchHtml(){
