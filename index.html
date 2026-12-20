@@ -670,7 +670,7 @@ body.authboot #bootLoading{display:flex}
   top:0;
   align-items:flex-start;
   padding:calc(env(safe-area-inset-top,0px) + 6px) 14px 22px;
-  background:linear-gradient(to bottom,rgba(255,255,255,.94) 0%,rgba(255,255,255,.82) 52%,rgba(255,255,255,0) 100%);
+  background:linear-gradient(to bottom,rgba(var(--strip-rgb,255,255,255),1) 0%,rgba(var(--strip-rgb,255,255,255),.96) 60%,rgba(var(--strip-rgb,255,255,255),0) 100%);
   border-bottom:0;
   backdrop-filter:none;-webkit-backdrop-filter:none;
 }
@@ -681,8 +681,7 @@ body.authboot #bootLoading{display:flex}
 #acctLabel{display:none}
 body.visitor .acct-leading{flex:1}
 body.visitor #acctLabel{display:block;line-height:34px}
-#stripTitle{flex:1;min-width:0;text-align:center;font-size:15px;font-weight:700;line-height:34px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);opacity:0;transition:opacity .18s ease}
-body.strip-title-on #stripTitle{opacity:1}
+#stripTitle{flex:1;min-width:0;text-align:center;font-size:15px;font-weight:700;line-height:34px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);opacity:0}
 body.visitor #stripTitle{display:none}
 #acctMenu{top:calc(env(safe-area-inset-top,0px) + 46px)}
 #acctMenu [hidden]{display:none!important}
@@ -1316,6 +1315,13 @@ function applyBg(){
     shell.style.backgroundColor = /^#[0-9a-fA-F]{6}$/.test(state.bgColor || "") ? state.bgColor : "";
     veil.style.display = "none";
   }
+  /* 상단 바 그라데이션이 배경 색을 따라가도록 */
+  let rgb = "255,255,255";
+  if(!state.bg && /^#[0-9a-fA-F]{6}$/.test(state.bgColor || "")){
+    const n = parseInt(state.bgColor.slice(1), 16);
+    rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(",");
+  }
+  document.documentElement.style.setProperty("--strip-rgb", rgb);
 }
 
 function modeSwitchHtml(){
@@ -4034,13 +4040,14 @@ async function enterOwnerFromCache(user) {
   function updateStripTitle(){
     const t = byId('stripTitle'); if(!t) return;
     const h = byId('homeTitle');
-    let on = false;
-    if(view.n === 'home' && h){
-      const limit = (strip() ? strip().offsetHeight : 60) - 8;
-      on = h.getBoundingClientRect().bottom < limit;
-    }
+    const heading = document.querySelector('.home-head .heading');
     t.textContent = (state && state.title) || 'Collection';
-    document.body.classList.toggle('strip-title-on', on);
+    if(view.n !== 'home' || !h){ t.style.opacity = 0; return; }
+    /* 큰 제목이 위 바 높이에 닿는 구간(약 40px)에서 큰 제목은 사라지고 작은 제목이 나타남 */
+    const limit = (strip() ? strip().offsetHeight : 60) - 8;
+    const p = Math.min(1, Math.max(0, (limit + 40 - (heading || h).getBoundingClientRect().bottom) / 40));
+    t.style.opacity = p;
+    if(heading) heading.style.opacity = 1 - p;
   }
   window.addEventListener('scroll', updateStripTitle, { passive: true });
   window.addEventListener('resize', updateStripTitle);
