@@ -783,6 +783,47 @@ body.kb-open .page{padding-bottom:150px}
 .stars.ro .star{font-size:22px;padding:2px}
 .rate-bk .hr-x{position:static;margin-left:6px}
 .media-actions-off{display:none!important}
+/* ===== 캘린더: 날짜별 기록 목록 ===== */
+.cal-day-title{margin:4px 0 6px}
+.cal-page{padding-bottom:110px}
+.rec-list{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+.rec{background:var(--card,#fff);border-radius:22px;box-shadow:0 1px 8px rgba(0,0,0,.05);overflow:hidden;cursor:pointer}
+.rec .th{margin:0;border-radius:0}
+.rec-body{padding:18px 18px 12px;font-size:16px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden}
+.rec-body b{display:block;font-size:17px;margin-bottom:4px}
+.rec-blank{color:var(--muted)}
+.rec-foot{display:flex;align-items:center;justify-content:space-between;margin:0 14px;padding:10px 4px 12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted)}
+.rec-more{width:40px;height:30px;display:flex;align-items:center;justify-content:center;color:var(--muted);background:none;border:0}
+.rec-more .ic{width:22px;height:22px}
+.rec-empty{padding:34px 10px;text-align:center;color:var(--muted);font-size:14px;line-height:1.7}
+/* ===== 주간 달력 · 날짜 휠 · 캘린더 위치 · 기록 순서 ===== */
+.cal.week .g div:not(.d){min-height:58px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.cal.week .g .today:not(.on){color:var(--blue);font-weight:700}
+.cal-title-btn{font-size:17px!important;font-weight:700;display:inline-flex;align-items:center;gap:5px;background:none;color:var(--ink)}
+.cal-caret{font-size:12px;color:var(--muted)}
+.rec-acts{display:flex;align-items:center;gap:2px}
+.rec-grip{width:36px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--muted);background:none;border:0;touch-action:none;cursor:grab}
+.rec-grip svg{width:22px;height:22px}
+.rec{transition:transform .18s ease,box-shadow .18s ease}
+.rec.dragging{transition:none;z-index:6;position:relative;box-shadow:0 10px 28px rgba(0,0,0,.2)}
+.dp-panel{padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px))!important;gap:8px!important}
+.dp-top{display:flex;justify-content:space-between}
+.dp-cols{position:relative;display:flex;height:220px}
+.dp-col{flex:1;height:220px;overflow-y:auto;scroll-snap-type:y mandatory;padding:88px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.dp-col::-webkit-scrollbar{display:none}
+.dp-it{height:44px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:22px;color:var(--ink)}
+.dp-band{position:absolute;left:0;right:0;top:88px;height:44px;border-radius:12px;background:rgba(0,0,0,.06);pointer-events:none}
+.cp-in{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:11px;font-size:16px;background:#fff;color:var(--ink)}
+.cal-where{font-size:13px;color:var(--muted);margin-bottom:8px;line-height:1.5}
+/* ===== 주간 달력: 하단 바 같은 알약 모양 + 스와이프 ===== */
+.cal.week{background:rgba(250,250,250,.95);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:0;border-radius:26px;box-shadow:0 2px 14px rgba(0,0,0,.12);padding:8px 0 12px;overflow:hidden;margin-top:6px}
+.cal.week .h{padding:4px 12px 4px}
+.week-strip{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.week-strip::-webkit-scrollbar{display:none}
+.week-page{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;padding:0 12px}
+.cal.week .g div:not(.d){min-height:54px}
+.cal-divider{height:1px;background:var(--line);margin:20px 2px 16px}
+.cal-day-title{margin:0 0 6px}
 </style>
 </head>
 <body class="authboot">
@@ -1098,7 +1139,7 @@ let items = state.items;
 let mode = "record"; // "record" (기록 모드) | "exhibit" (전시 모드)
 let view = { n:"home" };
 let sheet = null, ytSheet = null, cf = null, pa = null, op = false, catMenu = null, lightboxMedia = null;
-let cm = new Date(), selDay = null;
+let cm = new Date(), selDay = null, recMenu = null, calAnchor = null, calPick = null, datePick = null;
 let noClick = false, mg = null, cg = null, pf = null, lf = null;
 let cropLoadedImg = null, cropDrag = null;
 let bgSyncTimer = null;
@@ -1372,7 +1413,7 @@ const folders = () => Object.entries(items)
   .sort((a,b) => (a[1].s ?? 1e9) - (b[1].s ?? 1e9) || a[1].t - b[1].t);
 
 const memos = f => Object.entries(items)
-  .filter(([,v]) => v && !v.deletedAt && v.kind === "m" && v.f === f && (!isExhibit() || v.public !== false))
+  .filter(([,v]) => v && !v.deletedAt && v.kind === "m" && v.f === f && (!v.p || v.out) && (!isExhibit() || v.public !== false))
   .sort((a,b) => ((a[1].o ?? 1e9) - (b[1].o ?? 1e9)) || (b[1].u - a[1].u));
 
 function toast(t){
@@ -1437,6 +1478,7 @@ function render(){
     renderMemo(a);
     const mm = items[view.id];
     if(mm && !isExhibit() && mm.type !== "cal") a.insertAdjacentHTML("beforeend", kbBarHtml());
+    if(mm && !isExhibit() && mm.type === "cal" && selDay) a.insertAdjacentHTML("beforeend", `<div class="fab-wrap"><button type="button" class="circle-btn fab-btn" data-newrec aria-label="기록 추가"><span class="ic ic-plus" aria-hidden="true"></span></button></div>`);
   }
 
   if(sheet){
@@ -1448,6 +1490,10 @@ function render(){
   if(catMenu !== null) a.insertAdjacentHTML("beforeend", catMenuHtml());
   if(pa && view.n === "memo") a.insertAdjacentHTML("beforeend", paHtml());
   if(op && view.n === "memo") a.insertAdjacentHTML("beforeend", opHtml());
+  if(recMenu && view.n === "memo" && items[recMenu]) a.insertAdjacentHTML("beforeend", recMenuHtml());
+  if(calPick && view.n === "memo" && items[calPick.id]) a.insertAdjacentHTML("beforeend", calPickHtml());
+  if(datePick && view.n === "memo"){ a.insertAdjacentHTML("beforeend", datePickHtml()); setTimeout(initDatePick, 0); }
+  if(view.n === "memo") initWeekStrip();
   if(cf) a.insertAdjacentHTML("beforeend", cfHtml());
   if(lightboxMedia){
     const list = lightboxMedia.list || [];
@@ -1515,7 +1561,7 @@ function renderHome(a){
 
 /* 휴지통: 삭제된 항목은 30일 자동 삭제하지 않고 사용자가 직접 영구 삭제할 때까지 보관 */
 function renderTrash(a){
-  const rows = Object.entries(items).filter(([,v]) => v && v.deletedAt).sort((x,y) => y[1].deletedAt-x[1].deletedAt);
+  const rows = Object.entries(items).filter(([,v]) => v && v.deletedAt && !(v.p && items[v.p] && items[v.p].deletedAt)).sort((x,y) => y[1].deletedAt-x[1].deletedAt);
   a.innerHTML = `<div class="top-nav"><div class="nav-left"><button class="nav-back" data-home aria-label="홈으로">‹</button><h1 class="nav-title">휴지통</h1></div><div class="nav-actions"><button data-emptytrash ${rows.length ? "" : "disabled"}>비우기</button></div></div>
   <div class="trash-list">${rows.map(([id,v]) => { const label = v.kind === "f" ? (v.n || "카테고리") : v.kind === "m" ? (v.title || (v.type === "cal" ? "캘린더" : "메모")) : v.kind === "p" ? "사진" : v.kind === "v" ? "영상" : v.kind === "yt" ? "YouTube 링크" : "항목"; return `<div class="trash-item"><div class="trash-item-info"><strong>${esc(label)}</strong><small style="display:block;color:var(--muted)">${dateLbl(v.deletedAt)}</small></div><div class="trash-item-actions"><button data-restore="${id}">복구</button><button class="danger" data-purge="${id}">영구 삭제</button></div></div>`; }).join("") || `<div class="empty-msg">휴지통이 비어 있어요.</div>`}</div>`;
 }
@@ -1555,32 +1601,28 @@ function renderMemo(a){
 
   let body;
   if(m.type === "cal"){
-    const y = cm.getFullYear(), mo = cm.getMonth(), first = new Date(y,mo,1).getDay(), len = new Date(y,mo+1,0).getDate();
     const ds = daySet(view.id, m);
-    let g = ["일","월","화","수","목","금","토"].map(x => `<div class="d">${x}</div>`).join("") + "<div></div>".repeat(first);
-    for(let d = 1; d <= len; d++){
-      const k = key(y,mo,d);
-      const dk = m.dP !== false ? dayImg(view.id, m, k) : null;
-      g += `<div data-day="${k}" class="${k === selDay ? "on" : ""} ${ds.has(k) ? "has" : ""} ${dk ? "pd" : ""}"${dk ? ` style="background-image:url(${dk})"` : ""}>${d}</div>`;
-    }
-    const dayText = (m.days || {})[selDay] || "";
-    const calBoxHtml = `<div class="cal${m.dP !== false ? " dp" : ""}">
-      <div class="h"><button data-mv="-1" aria-label="이전 달"><span class="ic ic-back" aria-hidden="true"></span></button><b>${y}년 ${mo+1}월</b><button data-mv="1" aria-label="다음 달"><span class="ic ic-back flip" aria-hidden="true"></span></button></div>
-      <div class="g">${g}</div>
+    migrateDays(view.id, m);
+    const recs = selDay ? dayKids(view.id, selDay) : [];
+    const legacyMedia = selDay ? Object.values(items).some(v => isMedia(v) && !v.deletedAt && v.m === view.id && v.d === selDay) : false;
+    const nowD = new Date(), todayKey = key(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
+    const anchorKey = calAnchor || selDay || todayKey;
+    const anchor = parseDay(anchorKey) || nowD;
+    const calBoxHtml = `<div class="cal week${m.dP !== false ? " dp" : ""}">
+      <div class="h"><button data-wk="-1" aria-label="이전 주"><span class="ic ic-back" aria-hidden="true"></span></button><button type="button" class="cal-title-btn" data-datepick aria-label="날짜 직접 선택">${anchor.getFullYear()}년 ${anchor.getMonth() + 1}월<span class="cal-caret">▾</span></button><button data-wk="1" aria-label="다음 주"><span class="ic ic-back flip" aria-hidden="true"></span></button></div>
+      <div class="week-strip">${weekStripHtml(view.id, m, anchorKey)}</div>
     </div>`;
-    const dayNoteHtml = selDay ? `<div class="dn">
-      <div class="day-note-head"><b>${selDay}</b>${editable && dayText.trim() ? `<button type="button" class="day-note-delete" data-deldaymemo>메모 삭제</button>` : ""}</div>
-      ${editable
-        ? `<textarea id="dt" placeholder="이 날의 메모를 남겨보세요">${esc(dayText)}</textarea>`
-        : `<div style="margin-top:6px;white-space:pre-wrap;font-size:15px;color:#333">${esc(dayText || "작성된 메모가 없습니다.")}</div>`
-      }
-      ${photos(view.id, selDay)}
-    </div>` : `<div class="hint" style="margin-top:14px">날짜를 선택하면 해당 날짜의 기록을 볼 수 있습니다</div>`;
-    body = (editable && selDay)
-      ? `<div class="cal-edit-stack">${dayNoteHtml}${calBoxHtml}</div>`
-      : `${calBoxHtml}${dayNoteHtml}`;
+    const calTitleHtml = selDay
+      ? `<h2 class="ro-title cal-day-title">${esc(dayTitle(selDay))}</h2>`
+      : (editable
+        ? `<textarea class="t" id="ti" rows="1" placeholder="제목 (선택)" enterkeyhint="done">${esc(m.title || "")}</textarea>`
+        : (m.title ? `<h2 class="ro-title">${esc(m.title)}</h2>` : ""));
+    const dayNoteHtml = selDay
+      ? `<div class="rec-list">${recs.length ? recs.map(([rid, rv]) => recCardHtml(rid, rv, editable, recs.length > 1)).join("") : `<div class="rec-empty">${editable ? "이 날의 기록이 없어요.<br>오른쪽 아래 ＋ 버튼으로 추가해 보세요." : "이 날의 기록이 없습니다."}</div>`}</div>${legacyMedia ? `<div class="dn">${photos(view.id, selDay)}</div>` : ""}`
+      : `<div class="hint" style="margin-top:14px">날짜를 선택하면 해당 날짜의 기록을 볼 수 있습니다</div>`;
+    body = `${calBoxHtml}<div class="cal-divider"></div>${calTitleHtml}${dayNoteHtml}`;
   } else {
-    body = `${m.sD ? `<div class="rh" style="margin-bottom:6px"><span>${dateLbl(m.c || m.u)}</span></div>` : ""}
+    body = `${(m.sD || m.p) ? `<div class="rh" style="margin-bottom:6px"><span>${m.p && m.day ? esc(dayTitle(m.day)) + " · " + timeLbl(m.c || m.u) : dateLbl(m.c || m.u)}</span></div>` : ""}
       ${blocksHtml(m)}
       ${photos(view.id, "")}`;
   }
@@ -1589,10 +1631,10 @@ function renderMemo(a){
     <div class="float-bar memo-bar" id="memoBar">
       <button type="button" class="circle-btn" data-back aria-label="뒤로"><span class="ic ic-back" aria-hidden="true"></span></button>
       <span class="bar-spacer"></span>
-      ${editable ? `<div class="memo-bar-right"><button type="button" class="circle-btn kb-only kb-prevent" data-undo aria-label="되돌리기">${kbSvg("undo")}</button><button type="button" class="circle-btn" data-opt aria-label="더보기"><span class="ic ic-more" aria-hidden="true"></span></button><button type="button" class="circle-btn done-btn kb-only" data-done aria-label="완료">${kbSvg("check")}</button></div>` : `<span class="circle-spacer"></span>`}
+      ${editable ? `<div class="memo-bar-right"><button type="button" class="circle-btn kb-only kb-prevent" data-undo aria-label="되돌리기">${kbSvg("undo")}</button><button type="button" class="circle-btn" data-opt aria-label="${m.type === "cal" ? "캘린더 설정" : "메모 설정"}" title="${m.type === "cal" ? "캘린더 설정" : "메모 설정"}"><span class="ic ic-more" aria-hidden="true"></span></button><button type="button" class="circle-btn done-btn kb-only" data-done aria-label="완료">${kbSvg("check")}</button></div>` : `<span class="circle-spacer"></span>`}
     </div>
-    <div class="page">
-      ${editable
+    <div class="page${m.type === "cal" ? " cal-page" : ""}">
+      ${m.type === "cal" ? "" : editable
         ? `<textarea class="t" id="ti" rows="1" placeholder="제목 (선택)" enterkeyhint="done">${esc(m.title || "")}</textarea>`
         : (m.title ? `<h2 class="ro-title">${esc(m.title)}</h2>` : "")
       }
@@ -2024,7 +2066,7 @@ function opHtml(){
   return `<div class="sh" data-cno>
     <div>
       <div class="sh-head">
-        <h3>카드 및 전시 설정</h3>
+        <h3>${m.type === "cal" ? "캘린더 설정" : "메모 설정"}</h3>
         <div class="sh-ctl">
           <button class="pubpill ${isPub ? "" : "priv"}" data-tgpub aria-label="전시 공개 전환">${isPub ? '공개' : '비공개'}</button>
           <div class="seg" role="group" aria-label="카드 크기">
@@ -2034,13 +2076,14 @@ function opHtml(){
         </div>
       </div>
       ${m.type === "cal" ? `<div class="grp"><div class="grp-t">달력 카드 썸네일</div><div class="btns"><button data-cthumbadd>${m.cthumb ? "썸네일 변경" : "썸네일 따로 추가"}</button>${m.cthumb ? '<button class="r" data-cthumbdel>삭제</button>' : ""}</div><div class="grp-t" style="margin-top:10px">달력 크기</div><div class="chips">${[["", "자동"], ["s", "작게"], ["l", "크게"]].map(([k, l]) => `<button class="chip ${(m.cs || "") === k ? "on" : ""}" data-csz="${k}">${l}</button>`).join("")}</div></div>` : ""}
+      ${m.type !== "cal" ? `<div class="grp"><div class="grp-t">캘린더</div>${m.p && items[m.p] ? `<div class="cal-where">${esc(items[m.p].title || "캘린더")} · ${esc(dayTitle(m.day))}${m.out ? " · 카드 모음에도 표시" : ""}</div>` : ""}<div class="btns"><button data-calpick>${m.p ? "캘린더 위치 변경" : "캘린더에 넣기"}</button></div></div>` : ""}
       <div class="grp">
         <div class="grp-t">카드에서 숨기기</div>
         <div class="chips">${chip("hT", "제목")}${chip("hB", m.type === "cal" ? "달력" : "본문")}${chip("hP", "사진")}</div>
       </div>
       ${m.type === "cal" ? row("dP", "달력 날짜 칸에 사진 표시") : row("sD", "작성 날짜 표시하기")}
       <div class="btns">
-        <button class="r" data-delm>${m.type === "cal" ? "캘린더 삭제" : "메모 삭제"}</button>
+        <button class="r" data-delm>${m.type === "cal" ? "캘린더 삭제" : (m.p ? "기록 삭제" : "메모 삭제")}</button>
         <button class="p" data-cno>완료</button>
       </div>
     </div>
@@ -2049,7 +2092,11 @@ function opHtml(){
 
 function dayThumbKey(id, m, k){
   const ps = Object.entries(items).filter(([,v]) => isMedia(v) && v.m === id && v.d === k).sort((a,b) => a[1].u - b[1].u);
-  return ((m.dt && ps.find(([x]) => x === m.dt[k])) || ps[0] || [null])[0];
+  const direct = ((m.dt && ps.find(([x]) => x === m.dt[k])) || ps[0] || [null])[0];
+  if(direct) return direct;
+  const kids = new Set(dayKids(id, k).map(([kid]) => kid));
+  const kp = Object.entries(items).filter(([,v]) => isMedia(v) && !v.deletedAt && kids.has(v.m)).sort((a,b) => a[1].u - b[1].u);
+  return (kp[0] || [null])[0];
 }
 const dayImg = (id, m, k) => { const x = dayThumbKey(id, m, k); return x ? items[x].img : null; };
 
@@ -2346,6 +2393,8 @@ function kbSvg(n){
     al_l:`<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>`,
     al_c:`<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>`,
     al_r:`<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>`,
+    x:`<path d="M6 6l12 12M18 6 6 18"/>`,
+    grip:`<circle cx="9" cy="6" r="1.5" fill="currentColor"/><circle cx="15" cy="6" r="1.5" fill="currentColor"/><circle cx="9" cy="12" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/><circle cx="9" cy="18" r="1.5" fill="currentColor"/><circle cx="15" cy="18" r="1.5" fill="currentColor"/>`,
     hl:`<path d="m14.5 5.5 4 4L9 19H5v-4z"/><path d="M13 7l4 4"/>`,
     link:`<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>`
   };
@@ -2596,15 +2645,144 @@ function dateLbl(t){
 /* 캘린더 & 사진/영상/유튜브 갤러리 헬퍼 */
 function delMemo(id){
   const now = Date.now();
+  const ids = new Set([id]);
   if(items[id]) items[id].deletedAt = now;
   Object.entries(items).forEach(([k, v]) => {
-    if(isMedia(v) && v.m === id) v.deletedAt = now;
+    if(v && v.kind === "m" && v.p === id && !v.deletedAt){ v.deletedAt = now; ids.add(k); }
+  });
+  Object.entries(items).forEach(([k, v]) => {
+    if(isMedia(v) && ids.has(v.m)) v.deletedAt = now;
   });
   persist();
 }
+/* ---------- 캘린더: 하루에 여러 기록 (기록 = 캘린더에 속한 메모) ---------- */
+const WEEKDAYS = ["일","월","화","수","목","금","토"];
+function dayTitle(k){
+  const [y, mo, d] = String(k).split("-").map(Number);
+  if(!y) return k;
+  return `${y}년 ${mo}월 ${d}일 ${WEEKDAYS[new Date(y, mo - 1, d).getDay()]}요일`;
+}
+function timeLbl(t){
+  try{ return new Date(t).toLocaleTimeString("ko-KR", { hour:"numeric", minute:"2-digit" }); }catch(e){ return ""; }
+}
+function dayKids(calId, day){
+  return Object.entries(items)
+    .filter(([,v]) => v && v.kind === "m" && !v.deletedAt && v.p === calId && v.day === day && (!isExhibit() || v.public !== false))
+    .sort((a, b) => ((a[1].ro ?? 1e9) - (b[1].ro ?? 1e9)) || ((a[1].c || 0) - (b[1].c || 0)));
+}
+/* 예전 방식(날짜당 메모 1개)으로 저장된 글을 기록으로 옮김 */
+function migrateDays(id, m){
+  if(!m || !m.days || visitor) return;
+  let changed = false;
+  Object.entries(m.days).forEach(([day, text]) => {
+    const t = String(text || "");
+    if(t.trim()){
+      const now = m.u || Date.now();
+      items[uid()] = { kind:"m", f:m.f, p:id, day, type:"note", title:"", text:t, blocks:t.split("\n").map(x => ({ t:"t", x })), public:true, c:now, u:now };
+    }
+    delete m.days[day]; changed = true;
+  });
+  if(changed) persist();
+}
+function recCardHtml(id, v, editable, sortable){
+  const hd = v.title ? `<b>${esc(v.title)}</b>` : "";
+  const body = v.text ? esc(v.text) : `<span class="rec-blank">내용 없음</span>`;
+  return `<article class="rec" data-rec="${id}">
+    ${th(id, v)}
+    <div class="rec-body">${hd}${body}</div>
+    <div class="rec-foot"><span>${timeLbl(v.c || v.u)}</span><span class="rec-acts">${editable && sortable ? `<button type="button" class="rec-grip" data-pid="${id}" aria-label="순서 바꾸기">${kbSvg("grip")}</button>` : ""}${editable ? `<button type="button" class="rec-more" data-recmenu="${id}" aria-label="기록 메뉴"><span class="ic ic-more" aria-hidden="true"></span></button>` : ""}</span></div>
+  </article>`;
+}
+function recMenuHtml(){
+  const id = recMenu;
+  return `<div class="sh" data-cno><div>
+    <div class="btns"><button data-openrec="${id}">기록 열기</button><button data-recplace="${id}">날짜·위치 변경</button></div>
+    <div class="btns"><button class="r" data-delrec="${id}">기록 삭제</button><button data-cno>닫기</button></div>
+  </div></div>`;
+}
+function weekPageHtml(calId, m, start, ds, todayKey){
+  let g = WEEKDAYS.map(x => `<div class="d">${x}</div>`).join("");
+  for(let i = 0; i < 7; i++){
+    const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    const k = key(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    const dk = m.dP !== false ? dayImg(calId, m, k) : null;
+    g += `<div data-day="${k}" class="${k === selDay ? "on" : ""} ${ds.has(k) ? "has" : ""} ${dk ? "pd" : ""} ${k === todayKey ? "today" : ""}"${dk ? ` style="background-image:url(${dk})"` : ""}>${dt.getDate()}</div>`;
+  }
+  return `<div class="week-page"><div class="g">${g}</div></div>`;
+}
+function weekStripHtml(calId, m, anchorKey){
+  const ds = daySet(calId, m), nowD = new Date();
+  const todayKey = key(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
+  const a = parseDay(anchorKey) || nowD;
+  const ws = new Date(a.getFullYear(), a.getMonth(), a.getDate() - a.getDay());
+  return [-1, 0, 1].map(i => weekPageHtml(calId, m, new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 7 * i), ds, todayKey)).join("");
+}
+function initWeekStrip(){
+  const st = document.querySelector(".week-strip");
+  if(st) st.scrollLeft = st.clientWidth;
+}
+function settleWeek(st){
+  const w = st.clientWidth, m = items[view.id];
+  if(!w || !m || view.n !== "memo") return;
+  const page = Math.round(st.scrollLeft / w);
+  if(page === 1) return;
+  const nowD = new Date();
+  const base = calAnchor || selDay || key(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
+  calAnchor = shiftDay(base, 7 * (page - 1));
+  st.innerHTML = weekStripHtml(view.id, m, calAnchor);
+  st.scrollLeft = w;
+  const a = parseDay(calAnchor), t = document.querySelector(".cal-title-btn");
+  if(a && t) t.innerHTML = `${a.getFullYear()}년 ${a.getMonth() + 1}월<span class="cal-caret">▾</span>`;
+}
+function parseDay(k){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k || "");
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function shiftDay(k, n){
+  const d = parseDay(k) || new Date();
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  return key(t.getFullYear(), t.getMonth(), t.getDate());
+}
+function datePickHtml(){
+  const yNow = new Date().getFullYear();
+  const ys = []; for(let y = yNow - 60; y <= yNow + 20; y++) ys.push(y);
+  const nums = n => Array.from({ length:n }, (_, i) => i + 1);
+  const col = (c, arr, suf) => `<div class="dp-col" data-col="${c}">${arr.map(v => `<div class="dp-it" data-v="${v}">${v}${suf}</div>`).join("")}</div>`;
+  return `<div class="sh" data-cno><div class="dp-panel">
+    <div class="dp-top"><button type="button" class="circle-btn" data-cno aria-label="닫기">${kbSvg("x")}</button><button type="button" class="circle-btn done-btn" data-dpok aria-label="적용">${kbSvg("check")}</button></div>
+    <div class="dp-cols">${col("y", ys, "년")}${col("m", nums(12), "월")}${col("d", nums(31), "일")}<div class="dp-band"></div></div>
+  </div></div>`;
+}
+function initDatePick(){
+  if(!datePick) return;
+  const yNow = new Date().getFullYear();
+  const idx = { y:datePick.y - (yNow - 60), m:datePick.m - 1, d:datePick.d - 1 };
+  document.querySelectorAll(".dp-col").forEach(c => { c.scrollTop = idx[c.dataset.col] * 44; });
+}
+function calPickHtml(){
+  const v = items[calPick.id];
+  const cals = Object.entries(items).filter(([,x]) => x && x.kind === "m" && x.type === "cal" && !x.deletedAt)
+    .sort((a, b) => ((b[1].f === v.f) - (a[1].f === v.f)));
+  const fname = fid => (items[fid] && items[fid].n) || "";
+  if(!cals.length) return `<div class="sh" data-cno><div><div class="sh-head"><h3>캘린더에 넣기</h3></div><div class="rec-empty">넣을 캘린더가 없어요.<br>카드 모음 화면에서 캘린더를 먼저 만들어 주세요.</div><div class="btns"><button data-cno>닫기</button></div></div></div>`;
+  return `<div class="sh" data-cno><div>
+    <div class="sh-head"><h3>${v.p ? "캘린더 위치" : "캘린더에 넣기"}</h3></div>
+    <div><label>캘린더</label><select id="cpCal" class="cp-in">${cals.map(([id, x]) => `<option value="${id}"${id === calPick.cal ? " selected" : ""}>${esc(fname(x.f) ? fname(x.f) + " · " : "")}${esc(x.title || "캘린더")}</option>`).join("")}</select></div>
+    <div><label>날짜</label><input type="date" id="cpDay" class="cp-in" value="${esc(calPick.day)}"></div>
+    <button type="button" class="tg" data-cpout><span>카드 모음 화면에도 표시</span><i class="${calPick.out ? "on" : ""}"></i></button>
+    <div class="btns">${v.p ? `<button class="r" data-cpdetach>캘린더에서 꺼내기</button>` : ""}<button data-cno>취소</button><button class="p" data-cpok>적용</button></div>
+  </div></div>`;
+}
+function openCalPick(id){
+  const v = items[id]; if(!v) return;
+  const nowD = new Date(), today = key(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
+  const calsSame = Object.entries(items).filter(([,x]) => x && x.kind === "m" && x.type === "cal" && !x.deletedAt);
+  const first = (calsSame.find(([,x]) => x.f === v.f) || calsSame[0] || [""])[0];
+  calPick = { id, cal:v.p && items[v.p] ? v.p : first, day:v.day || selDay || today, out:!!v.out };
+}
 function daySet(id, m){
   const s = new Set(Object.keys(m.days || {}).filter(k => m.days[k]));
-  Object.values(items).forEach(v => { if(isMedia(v) && v.m === id && v.d) s.add(v.d); });
+  Object.values(items).forEach(v => { if(isMedia(v) && v.m === id && v.d) s.add(v.d); if(v && v.kind === "m" && v.p === id && v.day && !v.deletedAt && (!isExhibit() || v.public !== false)) s.add(v.day); });
   return s;
 }
 function photos(id, d){
@@ -2633,7 +2811,7 @@ function photos(id, d){
       ${isYt ? `<a class="ytlink" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" title="${esc(v.url)}"><span class="ytdot">▶</span><span>${esc(v.label || "YouTube 열기")} ↗</span></a>` : ""}
     </div>`;
   }).join("")}</div>
-  ${editable ? `<div class="media-actions${isCal ? "" : " media-actions-off"}">
+  ${editable ? `<div class="media-actions media-actions-off">
     <label class="addp"><span class="ic ic-photo" aria-hidden="true"></span> 사진 추가<input type="file" class="pi" data-pd="${d}" accept="image/*" multiple hidden></label>
     <label class="addp"><span class="ic ic-video" aria-hidden="true"></span> 영상 추가<input type="file" class="vi" data-vd="${d}" accept="video/*" multiple hidden></label>
     <button type="button" class="addp addyt" data-addyt="${d}"><span class="ic ic-globe" aria-hidden="true"></span> 유튜브 추가</button>
@@ -2682,10 +2860,10 @@ document.addEventListener("click", async e => {
   if(d.trashview !== undefined){ view = { n:"trash" }; }
   else if(d.restore){
     const v = items[d.restore];
-    if(v){ delete v.deletedAt; if(v.kind === "f"){ const memoIds = new Set(); Object.entries(items).forEach(([mid,x]) => { if(x && x.kind === "m" && x.f === d.restore){ delete x.deletedAt; memoIds.add(mid); } }); Object.values(items).forEach(x => { if(x && isMedia(x) && memoIds.has(x.m)) delete x.deletedAt; }); } if(v.kind === "m"){ Object.values(items).forEach(x => { if(x && isMedia(x) && x.m === d.restore) delete x.deletedAt; }); } persist(); toast("휴지통에서 복구했어요"); }
+    if(v){ delete v.deletedAt; if(v.kind === "f"){ const memoIds = new Set(); Object.entries(items).forEach(([mid,x]) => { if(x && x.kind === "m" && x.f === d.restore){ delete x.deletedAt; memoIds.add(mid); } }); Object.values(items).forEach(x => { if(x && isMedia(x) && memoIds.has(x.m)) delete x.deletedAt; }); } if(v.kind === "m"){ const kidIds = new Set([d.restore]); Object.entries(items).forEach(([kid, x]) => { if(x && x.kind === "m" && x.p === d.restore){ delete x.deletedAt; kidIds.add(kid); } }); Object.values(items).forEach(x => { if(x && isMedia(x) && kidIds.has(x.m)) delete x.deletedAt; }); } persist(); toast("휴지통에서 복구했어요"); }
   }
   else if(d.purge){
-    const id = d.purge; cf = { m:"이 항목을 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다.", fn:() => { const v=items[id]; if(v && v.kind === "f"){ Object.entries(items).forEach(([k,x]) => { if(x && (x.f === id || x.m === id)){ if(x.kind === "v") idbDeleteRecord("videos",k); delete items[k]; } }); } else if(v && v.kind === "m"){ Object.entries(items).forEach(([k,x]) => { if(x && isMedia(x) && x.m === id){ if(x.kind === "v") idbDeleteRecord("videos",k); delete items[k]; } }); } if(v && v.kind === "v") idbDeleteRecord("videos",id); delete items[id]; persist(); render(); } }; }
+    const id = d.purge; cf = { m:"이 항목을 영구 삭제할까요? 이 작업은 되돌릴 수 없습니다.", fn:() => { const v=items[id]; if(v && v.kind === "f"){ Object.entries(items).forEach(([k,x]) => { if(x && (x.f === id || x.m === id)){ if(x.kind === "v") idbDeleteRecord("videos",k); delete items[k]; } }); } else if(v && v.kind === "m"){ const gone = new Set([id]); Object.entries(items).forEach(([k,x]) => { if(x && x.kind === "m" && x.p === id) gone.add(k); }); Object.entries(items).forEach(([k,x]) => { if(x && isMedia(x) && gone.has(x.m)){ if(x.kind === "v") idbDeleteRecord("videos",k); delete items[k]; } }); gone.forEach(k => { if(k !== id) delete items[k]; }); } if(v && v.kind === "v") idbDeleteRecord("videos",id); delete items[id]; persist(); render(); } }; }
   else if(d.emptytrash !== undefined){ cf = { m:"휴지통의 모든 항목을 영구 삭제할까요? 복구할 수 없습니다.", fn:() => { Object.entries(items).forEach(([k,v]) => { if(v && v.deletedAt){ if(v.kind === "v") idbDeleteRecord("videos",k); delete items[k]; } }); persist(); render(); } }; }
   else if(d.togglemulti !== undefined){
     multiMode = !multiMode;
@@ -2871,7 +3049,7 @@ document.addEventListener("click", async e => {
     };
     save(id, newItem);
     view = { n:"memo", id, f:folderId };
-    selDay = null;
+    selDay = null; calAnchor = null;
   }
   else if(d.miniday){
     const memoId = d.minimemo;
@@ -2881,7 +3059,7 @@ document.addEventListener("click", async e => {
       cm = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
     }
     view = { n:"memo", id:memoId, f:(memoObj && memoObj.f) || view.id };
-    selDay = d.miniday;
+    selDay = d.miniday; calAnchor = d.miniday;
   }
   else if(d.cancelmulti !== undefined){
     multiMode = false; multiSelected.clear();
@@ -2911,7 +3089,10 @@ document.addEventListener("click", async e => {
     flushEditor();
     const curMemo = items[view.id];
     const targetFolder = (curMemo && curMemo.f) || view.f;
-    view = targetFolder ? { n:"folder", id:targetFolder } : { n:"home" };
+    if(view.from === "cal" && curMemo && curMemo.p && items[curMemo.p] && !items[curMemo.p].deletedAt){
+      selDay = curMemo.day || selDay; calAnchor = selDay;
+      view = { n:"memo", id:curMemo.p, f:targetFolder };
+    } else view = targetFolder ? { n:"folder", id:targetFolder } : { n:"home" };
   }
   else if(d.wide !== undefined){
     flushEditor();
@@ -2931,8 +3112,14 @@ document.addEventListener("click", async e => {
     const mid = view.id, curMemo = items[mid];
     const ff = (curMemo && curMemo.f) || view.f;
     op = false;
+    const fromCal = view.from === "cal";
     const isCalendar = curMemo && curMemo.type === "cal";
-    cf = { m:isCalendar ? "이 캘린더를 삭제할까요?" : "이 메모를 삭제할까요?", fn:() => { delMemo(mid); view = ff ? { n:"folder", id:ff } : { n:"home" }; } };
+    cf = { m:isCalendar ? "이 캘린더를 삭제할까요?" : (fromCal ? "이 기록을 삭제할까요?" : "이 메모를 삭제할까요?"), fn:() => {
+      const par = fromCal ? (curMemo && curMemo.p) : null;
+      delMemo(mid);
+      if(par && items[par] && !items[par].deletedAt){ selDay = (curMemo && curMemo.day) || selDay; view = { n:"memo", id:par, f:ff }; }
+      else view = ff ? { n:"folder", id:ff } : { n:"home" };
+    } };
   }
   else if(d.delp){
     const pid = d.delp; pa = null;
@@ -3124,14 +3311,14 @@ document.addEventListener("click", async e => {
     pa = null;
   }
   else if(d.cyes !== undefined){ const f = cf.fn; cf = null; f(); }
-  else if(d.cno !== undefined){ if(t.classList.contains("sh") && e.target !== t) return; cf = null; pa = null; op = false; catMenu = null; ytSheet = null; }
+  else if(d.cno !== undefined){ if(t.classList.contains("sh") && e.target !== t) return; cf = null; pa = null; op = false; catMenu = null; ytSheet = null; recMenu = null; calPick = null; datePick = null; }
   else if(d.mv){
     flushEditor();
     cm = new Date(cm.getFullYear(), cm.getMonth() + +d.mv, 1);
   }
   else if(d.day){
     flushEditor();
-    selDay = d.day;
+    selDay = d.day; calAnchor = d.day;
   }
   else if(d.bgbtn !== undefined){
     cropLoadedImg = null;
@@ -3588,6 +3775,7 @@ function cleanItem(v) {
   if (v.kind === 'm') {
     o.kind = 'm'; o.f = idOrEmpty(v.f);
     o.type = v.type === 'cal' ? 'cal' : 'note';
+    o.p = idOrEmpty(v.p); o.f0 = idOrEmpty(v.f0); o.day = SAFE_DAY.test(v.day || '') ? v.day : '';
     o.title = clip(v.title, 500); o.text = clip(v.text, 300000);
     if (Array.isArray(v.blocks)) o.blocks = v.blocks.slice(0, 3000).map(b => ({ t: (b && b.t === 'c') ? 'c' : (b && b.t === 'h') ? 'h' : (b && b.t === 'b') ? 'b' : (b && b.t === 'r') ? 'r' : 't', n: (b && b.t === 'r') ? Math.max(0, Math.min(5, Math.round(+b.n || 0))) : undefined, a: (b && (b.a === 'c' || b.a === 'r')) ? b.a : undefined, x: clip(b && b.x, 100000), d: !!(b && b.d), html: (b && typeof b.html === 'string') ? safeRichHTML(clip(b.html, 200000)) : undefined }));
     if (v.days && typeof v.days === 'object') {
@@ -4253,16 +4441,8 @@ document.addEventListener('click', e => {
   function placeBar(){
     const b = bar(); if(!b || b.hidden) return;
     const vv = window.visualViewport;
-
-    // bottom 값은 모바일 브라우저가 키보드 표시 중 innerHeight를
-    // 함께 줄이는 경우 오차가 생길 수 있으므로, 보이는 화면의 아래쪽을
-    // 기준으로 툴바의 top을 직접 계산한다.
-    const visibleBottom = vv
-      ? vv.offsetTop + vv.height
-      : window.innerHeight;
-
-    b.style.bottom = 'auto';
-    b.style.top = Math.max(0, visibleBottom - b.offsetHeight - 8) + 'px';
+    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    b.style.bottom = (kb + 8) + 'px';
   }
   function openKb(){
     clearTimeout(hideT);
@@ -4499,6 +4679,159 @@ document.addEventListener('click', e => {
     else if(k === 'linkok') applyLink();
     else if(k === 'linkyt') addYoutube();
   });
+})();
+
+/* ---------- 캘린더 기록: 추가 / 열기 / 메뉴 / 삭제 ---------- */
+document.addEventListener('click', e => {
+  const nw = e.target.closest('[data-newrec]');
+  if(nw){
+    const cal = items[view.id];
+    if(!cal || cal.type !== 'cal' || !selDay) return;
+    const id = uid(), now = Date.now();
+    save(id, { kind:'m', f:cal.f, p:view.id, day:selDay, type:'note', title:'', text:'', blocks:[{ t:'t', x:'' }], public:true, c:now, u:now });
+    view = { n:'memo', id, f:cal.f, from:'cal' };
+    pf = { i:0, p:0 };
+    render(); return;
+  }
+  const open = e.target.closest('[data-openrec]') || (e.target.closest('[data-rec]') && !e.target.closest('[data-recmenu], .rec-grip') ? e.target.closest('[data-rec]') : null);
+  if(open){
+    const id = open.dataset.openrec || open.dataset.rec;
+    if(items[id]){ recMenu = null; view = { n:'memo', id, f:items[id].f, from:'cal' }; render(); }
+    return;
+  }
+  const mn = e.target.closest('[data-recmenu]');
+  if(mn){ recMenu = mn.dataset.recmenu; render(); return; }
+  const dl = e.target.closest('[data-delrec]');
+  if(dl){
+    const id = dl.dataset.delrec; recMenu = null;
+    cf = { m:'이 기록을 삭제할까요?', yes:'삭제', fn:() => { delMemo(id); render(); } };
+    render(); return;
+  }
+});
+
+/* ---------- 주간 달력 / 날짜 선택 / 캘린더 위치 / 기록 순서 ---------- */
+document.addEventListener('click', e => {
+  const wk = e.target.closest('[data-wk]');
+  if(wk){
+    const st = document.querySelector('.week-strip');
+    if(st) st.scrollTo({ left:st.clientWidth * (1 + Number(wk.dataset.wk)), behavior:'smooth' });
+    return;
+  }
+  if(e.target.closest('[data-datepick]')){
+    const d = parseDay(calAnchor || selDay) || new Date();
+    datePick = { y:d.getFullYear(), m:d.getMonth() + 1, d:d.getDate() };
+    render(); return;
+  }
+  if(e.target.closest('[data-dpok]') && datePick){
+    const dim = new Date(datePick.y, datePick.m, 0).getDate();
+    const k = key(datePick.y, datePick.m - 1, Math.min(datePick.d, dim));
+    datePick = null; selDay = k; calAnchor = k; render(); return;
+  }
+  const rp = e.target.closest('[data-recplace]');
+  if(rp){ const id = rp.dataset.recplace; recMenu = null; openCalPick(id); render(); return; }
+  if(e.target.closest('[data-calpick]')){ op = false; openCalPick(view.id); render(); return; }
+  if(e.target.closest('[data-cpout]') && calPick){
+    const c = document.getElementById('cpCal'), d = document.getElementById('cpDay');
+    if(c) calPick.cal = c.value; if(d && d.value) calPick.day = d.value;
+    calPick.out = !calPick.out; render(); return;
+  }
+  if(e.target.closest('[data-cpok]') && calPick){
+    const v = items[calPick.id], c = document.getElementById('cpCal'), d = document.getElementById('cpDay');
+    const calId = c ? c.value : calPick.cal, day = d ? d.value : calPick.day;
+    if(!v || !items[calId] || !parseDay(day)){ toast('캘린더와 날짜를 확인해 주세요'); return; }
+    if(!v.p) v.f0 = v.f;
+    v.p = calId; v.day = day; v.f = items[calId].f; v.out = !!calPick.out; v.u = Date.now();
+    if(view.n === 'memo' && view.id === calPick.id) view.f = v.f;
+    const moved = calPick.day !== day || (calPick.cal !== calId);
+    calPick = null; persist(); toast(moved ? dayTitle(day) + '로 옮겼어요' : '캘린더에 반영했어요'); render(); return;
+  }
+  if(e.target.closest('[data-cpdetach]') && calPick){
+    const v = items[calPick.id];
+    if(v){ if(v.f0 && items[v.f0]) v.f = v.f0; delete v.f0; delete v.p; delete v.day; delete v.out; v.u = Date.now(); if(view.id === calPick.id){ view.f = v.f; delete view.from; } }
+    calPick = null; persist(); toast('캘린더에서 꺼냈어요'); render(); return;
+  }
+});
+
+/* 날짜 휠: 스크롤 위치 → 선택값 */
+document.addEventListener('scroll', e => {
+  const c = e.target;
+  if(!datePick || !c || !c.classList || !c.classList.contains('dp-col')) return;
+  const it = c.children[Math.max(0, Math.min(c.children.length - 1, Math.round(c.scrollTop / 44)))];
+  if(!it) return;
+  datePick[c.dataset.col] = Number(it.dataset.v);
+}, true);
+
+/* 기록 순서 바꾸기: 손잡이를 잡고 끌기 */
+(function(){
+  let rd = null, raf = 0;
+  const gap = 12;
+  function layout(){
+    if(!rd) return;
+    const dy = (rd.cy - rd.y0) + (window.scrollY - rd.sy0);
+    const r = rd.rects[rd.idx];
+    rd.card.style.transform = `translateY(${dy}px)`;
+    const center = r.top + r.height / 2 + dy;
+    let to = rd.idx;
+    rd.rects.forEach((q, j) => {
+      const mid = q.top + q.height / 2;
+      if(j > rd.idx && center > mid) to = Math.max(to, j);
+      if(j < rd.idx && center < mid) to = Math.min(to, j);
+    });
+    rd.to = to;
+    const shift = r.height + gap;
+    rd.cards.forEach((c, j) => {
+      if(j === rd.idx) return;
+      let t = 0;
+      if(rd.idx < j && j <= to) t = -shift;
+      if(to <= j && j < rd.idx) t = shift;
+      c.style.transform = t ? `translateY(${t}px)` : '';
+    });
+  }
+  function tick(){
+    if(!rd) return;
+    const edge = 90;
+    if(rd.cy > innerHeight - edge) window.scrollBy(0, 10);
+    else if(rd.cy < edge + 40) window.scrollBy(0, -10);
+    layout();
+    raf = requestAnimationFrame(tick);
+  }
+  function finish(commit){
+    if(!rd) return;
+    cancelAnimationFrame(raf);
+    const r = rd; rd = null;
+    r.cards.forEach(c => { c.style.transform = ''; c.classList.remove('dragging'); });
+    if(commit && r.to !== r.idx){
+      const ids = r.cards.map(c => c.dataset.rec);
+      const [mv] = ids.splice(r.idx, 1); ids.splice(r.to, 0, mv);
+      ids.forEach((id, i) => { if(items[id]) items[id].ro = i; });
+      persist(); render();
+    }
+  }
+  document.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.rec-grip'); if(!g) return;
+    const card = g.closest('.rec'), list = card.parentElement;
+    const cards = [...list.querySelectorAll('.rec')];
+    const sy = window.scrollY;
+    rd = { card, cards, idx:cards.indexOf(card), to:cards.indexOf(card), y0:e.clientY, cy:e.clientY, sy0:sy, pid:e.pointerId,
+      rects:cards.map(c => { const q = c.getBoundingClientRect(); return { top:q.top + sy, height:q.height }; }) };
+    try{ g.setPointerCapture(e.pointerId); }catch(err){}
+    card.classList.add('dragging');
+    e.preventDefault();
+    raf = requestAnimationFrame(tick);
+  });
+  document.addEventListener('pointermove', e => { if(rd && e.pointerId === rd.pid){ rd.cy = e.clientY; e.preventDefault(); } }, { passive:false });
+  document.addEventListener('pointerup', e => { if(rd && e.pointerId === rd.pid) finish(true); });
+  document.addEventListener('pointercancel', e => { if(rd && e.pointerId === rd.pid) finish(false); });
+})();
+
+/* 주간 달력 스와이프가 멈추면 앞뒤 주를 다시 채움 */
+(function(){
+  let t = null;
+  document.addEventListener('scroll', e => {
+    const st = e.target;
+    if(!st || !st.classList || !st.classList.contains('week-strip')) return;
+    clearTimeout(t); t = setTimeout(() => settleWeek(st), 110);
+  }, true);
 })();
 </script>
 </body>
