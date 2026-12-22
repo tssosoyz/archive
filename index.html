@@ -824,6 +824,26 @@ body.kb-open .page{padding-bottom:150px}
 .cal.week .g div:not(.d){min-height:54px}
 .cal-divider{height:1px;background:var(--line);margin:20px 2px 16px}
 .cal-day-title{margin:0 0 6px}
+/* ===== 캘린더 화면: 큰 이름 + 배경에 녹아드는 주간 달력 ===== */
+.cal-head{padding:10px 0 4px}
+.cal-big-title{display:block;width:100%;padding:0!important;font-size:clamp(36px,9.5vw,48px)!important;font-weight:500!important;letter-spacing:-.045em!important;line-height:1.1!important;background:none;border:0;resize:none;overflow:hidden;color:var(--ink);word-break:break-word}
+.cal-big-title::placeholder{color:rgba(0,0,0,.22)}
+.cal.week{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0;padding:0;margin:14px -18px 0;overflow:visible}
+.cal.week .h{padding:0 22px 10px;display:flex;align-items:center;justify-content:space-between}
+.cal-title-btn{font-size:15px!important;font-weight:700;color:var(--ink);display:inline-flex;align-items:center;gap:5px;background:none;padding:4px 0!important}
+.cal-caret{font-size:11px;color:var(--muted)}
+.cal-today{font-size:13px!important;font-weight:700;color:var(--ink);background:rgba(0,0,0,.06);border-radius:999px;padding:6px 13px!important}
+.week-page{padding:0 8px}
+.cal.week .g{gap:2px 0;align-items:start}
+.cal.week .g .d{font-size:12px;font-weight:600;color:var(--muted);padding:2px 0 6px}
+.cal.week .g div:not(.d){width:44px;height:44px;min-height:0!important;margin:0 auto;padding:0!important;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:600;background:transparent;transition:background .15s ease,color .15s ease}
+.cal.week .g div.today:not(.on){box-shadow:inset 0 0 0 1.5px var(--ink)}
+.cal.week .g div.on{background:var(--ink);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.cal.week .g div.has::after{bottom:4px}
+.cal.week .g div.pd{box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.cal.week .g div.on.pd{box-shadow:inset 0 0 0 3px var(--ink),0 4px 12px rgba(0,0,0,.18)}
+.cal-day-label{font-size:15px;font-weight:700;color:var(--muted);margin:22px 2px -4px}
+.cal-divider{display:none}
 </style>
 </head>
 <body class="authboot">
@@ -1608,19 +1628,18 @@ function renderMemo(a){
     const nowD = new Date(), todayKey = key(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
     const anchorKey = calAnchor || selDay || todayKey;
     const anchor = parseDay(anchorKey) || nowD;
+    const calHeadHtml = `<header class="home-head folder-head cal-head"><div class="heading">${editable
+      ? `<textarea class="t cal-big-title" id="ti" rows="1" placeholder="캘린더 이름" enterkeyhint="done">${esc(m.title || "")}</textarea>`
+      : `<h1 id="folderTitle">${esc(m.title || "캘린더")}</h1>`}</div></header>`;
     const calBoxHtml = `<div class="cal week${m.dP !== false ? " dp" : ""}">
-      <div class="h"><button data-wk="-1" aria-label="이전 주"><span class="ic ic-back" aria-hidden="true"></span></button><button type="button" class="cal-title-btn" data-datepick aria-label="날짜 직접 선택">${anchor.getFullYear()}년 ${anchor.getMonth() + 1}월<span class="cal-caret">▾</span></button><button data-wk="1" aria-label="다음 주"><span class="ic ic-back flip" aria-hidden="true"></span></button></div>
+      <div class="h"><button type="button" class="cal-title-btn" data-datepick aria-label="날짜 직접 선택">${anchor.getFullYear()}년 ${anchor.getMonth() + 1}월<span class="cal-caret">▾</span></button><button type="button" class="cal-today" data-today>오늘</button></div>
       <div class="week-strip">${weekStripHtml(view.id, m, anchorKey)}</div>
     </div>`;
-    const calTitleHtml = selDay
-      ? `<h2 class="ro-title cal-day-title">${esc(dayTitle(selDay))}</h2>`
-      : (editable
-        ? `<textarea class="t" id="ti" rows="1" placeholder="제목 (선택)" enterkeyhint="done">${esc(m.title || "")}</textarea>`
-        : (m.title ? `<h2 class="ro-title">${esc(m.title)}</h2>` : ""));
+    const calTitleHtml = selDay ? `<div class="cal-day-label">${esc(dayTitle(selDay))}</div>` : "";
     const dayNoteHtml = selDay
       ? `<div class="rec-list">${recs.length ? recs.map(([rid, rv]) => recCardHtml(rid, rv, editable, recs.length > 1)).join("") : `<div class="rec-empty">${editable ? "이 날의 기록이 없어요.<br>오른쪽 아래 ＋ 버튼으로 추가해 보세요." : "이 날의 기록이 없습니다."}</div>`}</div>${legacyMedia ? `<div class="dn">${photos(view.id, selDay)}</div>` : ""}`
       : `<div class="hint" style="margin-top:14px">날짜를 선택하면 해당 날짜의 기록을 볼 수 있습니다</div>`;
-    body = `${calBoxHtml}<div class="cal-divider"></div>${calTitleHtml}${dayNoteHtml}`;
+    body = `${calHeadHtml}${calBoxHtml}${calTitleHtml}${dayNoteHtml}`;
   } else {
     body = `${(m.sD || m.p) ? `<div class="rh" style="margin-bottom:6px"><span>${m.p && m.day ? esc(dayTitle(m.day)) + " · " + timeLbl(m.c || m.u) : dateLbl(m.c || m.u)}</span></div>` : ""}
       ${blocksHtml(m)}
@@ -1628,9 +1647,9 @@ function renderMemo(a){
   }
 
   a.innerHTML = `
-    <div class="float-bar memo-bar" id="memoBar">
+    <div class="float-bar memo-bar" id="${m.type === "cal" ? "folderBar" : "memoBar"}">
       <button type="button" class="circle-btn" data-back aria-label="뒤로"><span class="ic ic-back" aria-hidden="true"></span></button>
-      <span class="bar-spacer"></span>
+      ${m.type === "cal" ? `<div class="bar-title" id="folderBarTitle">${esc(m.title || "캘린더")}</div>` : `<span class="bar-spacer"></span>`}
       ${editable ? `<div class="memo-bar-right"><button type="button" class="circle-btn kb-only kb-prevent" data-undo aria-label="되돌리기">${kbSvg("undo")}</button><button type="button" class="circle-btn" data-opt aria-label="${m.type === "cal" ? "캘린더 설정" : "메모 설정"}" title="${m.type === "cal" ? "캘린더 설정" : "메모 설정"}"><span class="ic ic-more" aria-hidden="true"></span></button><button type="button" class="circle-btn done-btn kb-only" data-done aria-label="완료">${kbSvg("check")}</button></div>` : `<span class="circle-spacer"></span>`}
     </div>
     <div class="page${m.type === "cal" ? " cal-page" : ""}">
@@ -4378,20 +4397,22 @@ async function enterOwnerFromCache(user) {
   const strip = () => byId('accountStrip');
   function updateStripTitle(){
     const t = byId('stripTitle');
-    const isFolder = view.n === 'folder';
+    const isCal = view.n === 'memo' && items[view.id] && items[view.id].type === 'cal';
+    const isFolder = view.n === 'folder' || isCal;
     const h = byId(isFolder ? 'folderTitle' : 'homeTitle');
     const heading = document.querySelector('.home-head .heading');
     const small = isFolder ? byId('folderBarTitle') : t;
     if(t) t.textContent = (state && state.title) || 'Collection';
     if(t && isFolder) t.style.opacity = 0;
     if(!small) return;
-    if((view.n !== 'home' && !isFolder) || !h){ small.style.opacity = 0; return; }
+    if((view.n !== 'home' && !isFolder) || (!h && !heading)){ small.style.opacity = 0; return; }
     /* 큰 제목이 위 바 높이에 닿는 구간(약 40px)에서 큰 제목은 사라지고 작은 제목이 나타남 */
     const bar = isFolder ? byId('folderBar') : strip();
     const limit = (bar ? bar.offsetHeight : 60) - 8;
     const p = Math.min(1, Math.max(0, (limit + 40 - (heading || h).getBoundingClientRect().bottom) / 40));
     small.style.opacity = p;
     if(heading) heading.style.opacity = 1 - p;
+    if(isCal){ const ti = byId('ti'); small.textContent = (ti ? ti.value : (items[view.id].title)) || '캘린더'; }
   }
   window.addEventListener('scroll', updateStripTitle, { passive: true });
   window.addEventListener('resize', updateStripTitle);
@@ -4711,6 +4732,7 @@ document.addEventListener('click', e => {
 
 /* ---------- 주간 달력 / 날짜 선택 / 캘린더 위치 / 기록 순서 ---------- */
 document.addEventListener('click', e => {
+  if(e.target.closest('[data-today]')){ const n = new Date(), k = key(n.getFullYear(), n.getMonth(), n.getDate()); selDay = k; calAnchor = k; render(); return; }
   const wk = e.target.closest('[data-wk]');
   if(wk){
     const st = document.querySelector('.week-strip');
