@@ -752,10 +752,10 @@ body.on-memo #accountStrip{display:none}
 body.kb-open .kb-only{display:flex}
 .done-btn{background:#e0b83a;color:#fff;box-shadow:0 1px 8px rgba(190,150,20,.35)}
 .done-btn svg,.circle-btn svg{width:24px;height:24px}
-.kb-bar{position:fixed;left:50%;transform:translateX(-50%);width:min(480px,100vw);padding:0 12px;z-index:22;bottom:0;pointer-events:none}
+.kb-bar{position:fixed;left:0;top:0;transform:translate(-50%,100vh);margin-left:50%;width:min(480px,100vw);padding:0 12px;z-index:22;pointer-events:none;will-change:transform;-webkit-transform-style:preserve-3d}
 .kb-bar[hidden]{display:none}
 .kb-bar>*{pointer-events:auto}
-.kb-pill{height:52px;border-radius:26px;background:rgba(250,250,250,.95);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 2px 14px rgba(0,0,0,.16);border:1px solid rgba(0,0,0,.04);overflow:hidden}
+.kb-pill{height:52px;border-radius:26px;background:rgba(250,250,250,.98);box-shadow:0 2px 14px rgba(0,0,0,.16);border:1px solid rgba(0,0,0,.04);overflow:hidden}
 .kb-strip{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .kb-strip::-webkit-scrollbar{display:none}
 .kb-sec{flex:0 0 calc(100% * 6 / 6.5);display:flex;scroll-snap-align:start;scroll-snap-stop:always}
@@ -4459,12 +4459,19 @@ document.addEventListener('click', e => {
   const bar = () => document.getElementById('kbBar');
   let hideT = null;
 
-  function placeBar(){
-    const b = bar(); if(!b || b.hidden) return;
+  let rafId = 0, lastY = null, lastScrollT = 0, lastEl = null;
+  function loop(){
+    const b = bar();
+    if(!b || b.hidden){ rafId = 0; return; }
+    if(b !== lastEl){ lastEl = b; lastY = null; }
     const vv = window.visualViewport;
-    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
-    b.style.bottom = (kb + 8) + 'px';
+    const bottomEdge = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const y = Math.round((bottomEdge - b.offsetHeight - 8) * 2) / 2;
+    if(y !== lastY){ b.style.transform = `translate(-50%, ${y}px)`; lastY = y; }
+    rafId = requestAnimationFrame(loop);
   }
+  function placeBar(){ if(!rafId){ lastY = null; rafId = requestAnimationFrame(loop); } }
+  window.addEventListener('scroll', () => { lastScrollT = performance.now(); }, { passive:true });
   function openKb(){
     clearTimeout(hideT);
     document.body.classList.add('kb-open');
@@ -4499,8 +4506,9 @@ document.addEventListener('click', e => {
   document.addEventListener('mousedown', keep);
 
   /* 커서가 바에 가려지지 않게 스크롤 */
-  function ensureCaret(){
+  function ensureCaret(force){
     if(!document.body.classList.contains('kb-open')) return;
+    if(force !== true && performance.now() - lastScrollT < 300) return;
     const b = bar(); if(!b || b.hidden) return;
     const ae = document.activeElement; if(!isEd(ae)) return;
     const sel = getSelection();
@@ -4511,7 +4519,7 @@ document.addEventListener('click', e => {
     const bottomEdge = (vv ? vv.offsetTop + vv.height : innerHeight) - (b.offsetHeight + 24);
     if(rect.bottom > bottomEdge) window.scrollBy(0, rect.bottom - bottomEdge + 12);
   }
-  document.addEventListener('input', () => requestAnimationFrame(ensureCaret));
+  document.addEventListener('input', () => requestAnimationFrame(() => ensureCaret(true)));
 
   /* 현재 블록·서식 상태를 버튼에 반영 */
   function curBlockEl(){
@@ -4527,7 +4535,7 @@ document.addEventListener('click', e => {
     });
     const el = curBlockEl(), m = items[view.id];
     const al = document.getElementById('kbAlign');
-    if(al && el && m){ const blk = blks(m)[+el.dataset.bi]; al.innerHTML = kbSvg('al_' + ((blk && blk.a) || 'l')); }
+    if(al && el && m){ const blk = blks(m)[+el.dataset.bi]; const st = (blk && blk.a) || 'l'; if(al.dataset.st !== st){ al.dataset.st = st; al.innerHTML = kbSvg('al_' + st); } }
   }
   document.addEventListener('selectionchange', () => { syncState(); requestAnimationFrame(ensureCaret); });
 
