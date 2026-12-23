@@ -4889,7 +4889,7 @@ body.editing .cat-card:not(.drag){animation:jig .3s ease-in-out infinite alterna
   const $id = i => document.getElementById(i), body = document.body;
   body.append($id('acctMenu'));
   const canEdit = () => view.n === 'home' && !isExhibit() && !body.classList.contains('visitor') && !sheet && catMenu === null;
-  const enter = () => { body.classList.add('editing'); navigator.vibrate && navigator.vibrate(10); };
+  const enter = () => { const r = $id('acctMenuBtn').getBoundingClientRect(); if (r.height) $id('editBar').style.top = r.top + 'px'; body.classList.add('editing'); navigator.vibrate && navigator.vibrate(10); };
   const leave = () => body.classList.remove('editing');
   const skip = 'button,a,input,textarea,[contenteditable="true"],#accountStrip,#acctMenu,#authGate,#editBar';
   let t = null, x = 0, y = 0;
@@ -5026,5 +5026,16 @@ body.kb-lock .page{position:fixed;left:0;right:0;margin:0 auto;max-width:480px;t
   }, {passive:false});
 })();
 </script>
+<style>
+/* 제목은 항상 화면 정중앙, 편집 버튼은 원래 버튼과 같은 높이 */
+#accountStrip>#stripTitle{position:absolute;left:50%;transform:translateX(-50%);max-width:calc(100% - 236px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#editBar>button{height:44px;padding-top:0;padding-bottom:0;font-size:15px}
+#editMenu{top:52px}
+</style>
+<style>
+#acctMenu{height:calc(100vh - env(safe-area-inset-top,0px) - 8px);height:calc(100dvh - env(safe-area-inset-top,0px) - 8px);max-height:none;padding-top:0}
+#acctMenu::before{position:sticky;top:0;z-index:2;flex:none;width:100%;height:28px;margin:0;border-radius:0;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='5'%3E%3Crect width='40' height='5' rx='2.5' fill='%23ccc'/%3E%3C/svg%3E") center/40px 5px no-repeat}
+#profDial{margin-bottom:36px}
+</style>
 </body>
 </html>
