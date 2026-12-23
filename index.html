@@ -4520,7 +4520,7 @@ document.addEventListener('click', e => {
     if(!rect || (!rect.height && !rect.top)) rect = ae.getBoundingClientRect();
     const vv = window.visualViewport;
     const bottomEdge = (vv ? vv.offsetTop + vv.height : innerHeight) - (b.offsetHeight + 24);
-    if(rect.bottom > bottomEdge) window.scrollBy(0, rect.bottom - bottomEdge + 12);
+    if(rect.bottom > bottomEdge) (document.body.classList.contains('kb-lock') ? document.querySelector('.page') : window).scrollBy(0, rect.bottom - bottomEdge + 12);
   }
   document.addEventListener('input', () => requestAnimationFrame(() => ensureCaret(true)));
 
@@ -4965,7 +4965,7 @@ body.editing #editBar{animation:none}
 #editMenu[hidden]{display:none}
 #editMenu button{display:block;width:100%;text-align:left;padding:12px 14px;color:#000;font-size:15px}
 @keyframes pop{from{scale:0;opacity:0}}
-body.editing :is(#accountStrip,.mode-pill,.fab-wrap,.cat-card button.menu,.cat-card [data-togglecatpub]){display:none!important}
+body.editing :is(.mode-pill,.fab-wrap,.cat-card button.menu,.cat-card [data-togglecatpub]){display:none!important}
 @media (prefers-reduced-motion:reduce){#editBar>button,#editMenu{animation:none}}
 </style>
 <style>.kb-bar{transition:transform .25s ease-out}</style>
@@ -4976,5 +4976,55 @@ body.editing #catGrid .cat-card:nth-child(3n):not(.drag){animation-delay:-.07s!i
 @keyframes wiggle{0%,100%{rotate:-1.4deg;translate:-.4px 0}25%{translate:0 .5px}50%{rotate:1.4deg;translate:.4px 0}75%{translate:0 -.5px}}
 @media (prefers-reduced-motion:reduce){body.editing #catGrid .cat-card:not(.drag){animation:none!important}}
 </style>
+<style>body.editing #accountStrip>:not(#stripTitle){visibility:hidden}</style>
+<style>
+/* 배경은 키보드·본문 길이와 상관없이 같은 크기 */
+.shell{background-size:0 0!important;background-repeat:no-repeat!important}
+.shell::before{content:"";position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;max-width:480px;margin:0 auto;background-image:inherit;background-size:cover;background-position:center;pointer-events:none}
+html.kb-lock,body.kb-lock{overflow:hidden;overscroll-behavior:none}
+body.kb-lock .page{position:fixed;left:0;right:0;margin:0 auto;max-width:480px;top:var(--lock-top);height:var(--lock-h);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+</style>
+<script>
+(() => {
+  const vv = window.visualViewport; if (!vv) return;
+  const root = document.documentElement, body = document.body;
+  const page = () => document.querySelector('.page:not(.cal-page)');
+  let locked = false, t = 0;
+  function update(){
+    const el = page();
+    const on = !!el && body.classList.contains('kb-open') && body.classList.contains('on-memo') && vv.scale < 1.05 && window.innerHeight - vv.height > 120;
+    if (on) {
+      const bar = document.getElementById('memoBar'), top = bar ? bar.offsetHeight : 60;
+      root.style.setProperty('--lock-top', top + 'px');
+      root.style.setProperty('--lock-h', Math.max(120, vv.height - top - 64) + 'px');
+      if (!locked) {
+        const y = window.scrollY;
+        locked = true; root.classList.add('kb-lock'); body.classList.add('kb-lock');
+        el.scrollTop = y;
+      }
+      window.scrollTo(0, 0);
+      const a = document.activeElement, sel = getSelection();
+      if (el.contains(a) && sel.rangeCount) {
+        const r = sel.getRangeAt(0).getClientRects()[0] || a.getBoundingClientRect();
+        const over = r.bottom - el.getBoundingClientRect().bottom + 12;
+        if (over > 0) el.scrollTop += over;
+      }
+    } else if (locked) {
+      const y = el ? el.scrollTop : 0;
+      locked = false; root.classList.remove('kb-lock'); body.classList.remove('kb-lock');
+      window.scrollTo(0, y);
+    }
+  }
+  const later = () => { clearTimeout(t); t = setTimeout(update, 80); };
+  vv.addEventListener('resize', later);
+  new MutationObserver(() => { if (locked !== (body.classList.contains('kb-open') && body.classList.contains('on-memo'))) later(); }).observe(body, {attributeFilter:['class']});
+  // 잠긴 동안에는 본문 밖을 끌어 화면이 밀리지 않게 한다
+  document.addEventListener('touchmove', e => {
+    if (!locked || e.target.closest('#kbBar')) return;
+    const el = e.target.closest('.page');
+    if (!el || el.scrollHeight <= el.clientHeight) e.preventDefault();
+  }, {passive:false});
+})();
+</script>
 </body>
 </html>
