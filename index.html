@@ -859,6 +859,7 @@ body.kb-open .page{padding-bottom:150px}
     <div id="globalMode"></div>
     <div id="acctMenu" hidden>
       <div class="acct-id" id="acctMenuId"></div>
+      <div id="profDial" aria-hidden="true"><div></div><div>프로필</div><div>+</div></div>
       <div class="acct-h">내 아카이브</div>
       <button type="button" id="acctMine">내 아카이브로 이동</button>
       <button type="button" id="acctCopy">공유 링크 복사</button>
@@ -4463,28 +4464,26 @@ document.addEventListener('click', e => {
   const bar = () => document.getElementById('kbBar');
   let hideT = null;
 
-  let rafId = 0, lastY = null, lastScrollT = 0, lastEl = null;
-  function loop(){
-    const b = bar();
-    if(!b || b.hidden){ rafId = 0; return; }
-    if(b !== lastEl){ lastEl = b; lastY = null; }
+  let moveT = 0, offT = 0;
+  // 좌표를 한 번만 잡는다. 스크롤 중에는 건드리지 않고, 멈춘 뒤 어긋났을 때만 맞춘다
+  function setBar(){
+    const b = bar(); if(!b || b.hidden || !document.body.classList.contains('kb-open')) return;
     const vv = window.visualViewport;
-    const bottomEdge = vv ? vv.offsetTop + vv.height : window.innerHeight;
-    const y = Math.round((bottomEdge - b.offsetHeight - 8) * 2) / 2;
-    if(y !== lastY){ b.style.transform = `translate(-50%, ${y}px)`; lastY = y; }
-    rafId = requestAnimationFrame(loop);
+    const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    b.style.transform = `translate(-50%, ${Math.round(bottom - b.offsetHeight - 8)}px)`;
   }
-  function placeBar(){ if(!rafId){ lastY = null; rafId = requestAnimationFrame(loop); } }
-  window.addEventListener('scroll', () => { lastScrollT = performance.now(); }, { passive:true });
+  function placeBar(){ clearTimeout(moveT); moveT = setTimeout(setBar, 120); }
+  window.addEventListener('scroll', () => { lastScrollT = performance.now(); placeBar(); }, { passive:true });
   function openKb(){
     clearTimeout(hideT);
     document.body.classList.add('kb-open');
-    const b = bar(); if(b){ b.hidden = false; placeBar(); }
+    clearTimeout(offT);
+    const b = bar(); if(b){ b.hidden = false; b.offsetHeight; placeBar(); }
     syncState();
   }
   function closeKb(){
     document.body.classList.remove('kb-open');
-    const b = bar(); if(b) b.hidden = true;
+    const b = bar(); if(b){ b.style.transform = 'translate(-50%, 100vh)'; offT = setTimeout(() => { b.hidden = true; }, 250); }
     const hp = document.getElementById('hlPanel'); if(hp) hp.hidden = true;
     const lp = document.getElementById('linkPop'); if(lp) lp.hidden = true;
   }
@@ -4884,7 +4883,7 @@ body.editing .cat-card:not(.drag){animation:jig .3s ease-in-out infinite alterna
 @keyframes jig{from{rotate:-.7deg}to{rotate:.7deg}}
 @media (prefers-reduced-motion:reduce){#acctMenu,body.editing .cat-card{animation:none!important}}
 </style>
-<div id="editBar"><button type="button" id="editBg">배경 변경</button><button type="button" id="editDone">완료</button></div>
+<div id="editBar"><button type="button" id="editOpen" aria-expanded="false">편집</button><button type="button" id="editDone">완료</button><div id="editMenu" hidden><button type="button" id="editBg">배경 변경</button><button type="button" id="editAdd">카테고리 추가</button></div></div>
 <script>
 (() => {
   const $id = i => document.getElementById(i), body = document.body;
@@ -4892,7 +4891,7 @@ body.editing .cat-card:not(.drag){animation:jig .3s ease-in-out infinite alterna
   const canEdit = () => view.n === 'home' && !isExhibit() && !body.classList.contains('visitor') && !sheet && catMenu === null;
   const enter = () => { body.classList.add('editing'); navigator.vibrate && navigator.vibrate(10); };
   const leave = () => body.classList.remove('editing');
-  const skip = 'button,a,input,textarea,[contenteditable="true"],#accountStrip,#acctMenu,#authGate';
+  const skip = 'button,a,input,textarea,[contenteditable="true"],#accountStrip,#acctMenu,#authGate,#editBar';
   let t = null, x = 0, y = 0;
   const cancel = () => clearTimeout(t);
   document.addEventListener('pointerdown', e => {
@@ -4913,8 +4912,69 @@ body.editing .cat-card:not(.drag){animation:jig .3s ease-in-out infinite alterna
     if (e.target.closest('.cat-card') && !e.target.closest('button')) { e.preventDefault(); e.stopPropagation(); }
   }, true);
   $id('editDone').onclick = leave;
+  const menu = on => { $id('editMenu').hidden = !on; $id('editOpen').setAttribute('aria-expanded', on); };
+  $id('editOpen').onclick = () => menu($id('editMenu').hidden);
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#editOpen,#editMenu')) menu(false); });
+  new MutationObserver(() => { if (!body.classList.contains('editing')) menu(false); }).observe(body, {attributeFilter:['class']});
+  $id('editAdd').onclick = () => { leave(); const b = document.querySelector('[data-newf]'); b && b.click(); };
   $id('editBg').onclick = () => { leave(); $id('acctBg').click(); };
 })();
 </script>
+<style>
+#profDial{display:flex;justify-content:center;align-items:flex-start;gap:6px;padding:6px 0 4px}
+#profDial div{width:76px;height:76px;margin-top:64px;border-radius:50%;background:#aaa;color:#000;font-size:36px;font-weight:300;display:flex;align-items:center;justify-content:center}
+#profDial div:nth-child(2){width:128px;height:128px;margin-top:0;background:#000;color:#fff;font-size:18px;font-weight:600}
+#acctMenu{overscroll-behavior:contain}
+</style>
+<script>
+(() => {
+  const m = document.getElementById('acctMenu');
+  let y0 = null, dy = 0, t0 = 0;
+  m.addEventListener('touchstart', e => {
+    y0 = e.touches.length === 1 && m.scrollTop <= 0 ? e.touches[0].clientY : null;
+    dy = 0; t0 = Date.now(); m.style.transition = '';
+  }, {passive:true});
+  m.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    if (dy > 0) e.preventDefault();
+    m.style.transform = dy ? `translateY(${dy}px)` : '';
+  }, {passive:false});
+  const end = e => {
+    if (y0 === null) return;
+    y0 = null;
+    const close = e.type === 'touchend' && (dy > 100 || (dy > 30 && dy / (Date.now() - t0) > 0.5));
+    m.style.transition = 'transform .2s';
+    m.style.transform = close ? 'translateY(100%)' : '';
+    if (close) setTimeout(() => { m.hidden = true; m.style.transform = m.style.transition = ''; }, 200);
+  };
+  m.addEventListener('touchend', end);
+  m.addEventListener('touchcancel', end);
+})();
+</script>
+<style>
+body.editing #editBar{animation:barPop .38s cubic-bezier(.34,1.7,.64,1) both}
+@keyframes barPop{from{transform:translateX(-50%) scale(0);opacity:0}40%{opacity:1}to{transform:translateX(-50%) scale(1)}}
+@media (prefers-reduced-motion:reduce){body.editing #editBar{animation:none}}
+</style>
+<style>
+#editBar{left:16px;right:16px;top:calc(12px + env(safe-area-inset-top,0px));bottom:auto;transform:none;justify-content:space-between}
+body.editing #editBar{animation:none}
+#editBar>button{padding:8px 18px;font-size:14px;background:rgba(255,255,255,.75);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:pop .38s cubic-bezier(.34,1.7,.64,1) both}
+#editMenu{position:absolute;left:0;top:44px;min-width:180px;padding:6px;border-radius:22px;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 8px 30px rgba(0,0,0,.18);transform-origin:top left;animation:pop .3s cubic-bezier(.34,1.5,.64,1) both}
+#editMenu[hidden]{display:none}
+#editMenu button{display:block;width:100%;text-align:left;padding:12px 14px;color:#000;font-size:15px}
+@keyframes pop{from{scale:0;opacity:0}}
+body.editing :is(#accountStrip,.mode-pill,.fab-wrap,.cat-card button.menu,.cat-card [data-togglecatpub]){display:none!important}
+@media (prefers-reduced-motion:reduce){#editBar>button,#editMenu{animation:none}}
+</style>
+<style>.kb-bar{transition:transform .25s ease-out}</style>
+<style>
+body.editing #catGrid .cat-card:not(.drag){animation:wiggle .26s linear infinite!important;transform-origin:50% 50%}
+body.editing #catGrid .cat-card:nth-child(even):not(.drag){animation-delay:-.13s!important;animation-duration:.29s!important}
+body.editing #catGrid .cat-card:nth-child(3n):not(.drag){animation-delay:-.07s!important}
+@keyframes wiggle{0%,100%{rotate:-1.4deg;translate:-.4px 0}25%{translate:0 .5px}50%{rotate:1.4deg;translate:.4px 0}75%{translate:0 -.5px}}
+@media (prefers-reduced-motion:reduce){body.editing #catGrid .cat-card:not(.drag){animation:none!important}}
+</style>
 </body>
 </html>
