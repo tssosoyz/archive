@@ -4982,7 +4982,7 @@ body.editing #catGrid .cat-card:nth-child(3n):not(.drag){animation-delay:-.07s!i
 .shell{background-size:0 0!important;background-repeat:no-repeat!important}
 .shell::before{content:"";position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;max-width:480px;margin:0 auto;background-image:inherit;background-size:cover;background-position:center;pointer-events:none}
 html.kb-lock,body.kb-lock{overflow:hidden;overscroll-behavior:none}
-body.kb-lock .page{position:fixed;left:0;right:0;margin:0 auto;max-width:480px;top:var(--lock-top);height:var(--lock-h);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.kb-lock .page{position:fixed;left:0;right:0;margin:0 auto;max-width:480px;top:var(--lock-top);height:var(--lock-h);overflow-y:auto;padding-bottom:150px!important;box-sizing:border-box;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 </style>
 <script>
 (() => {
@@ -4996,7 +4996,7 @@ body.kb-lock .page{position:fixed;left:0;right:0;margin:0 auto;max-width:480px;t
     if (on) {
       const bar = document.getElementById('memoBar'), top = bar ? bar.offsetHeight : 60;
       root.style.setProperty('--lock-top', top + 'px');
-      root.style.setProperty('--lock-h', Math.max(120, vv.height - top - 64) + 'px');
+      root.style.setProperty('--lock-h', Math.max(180, vv.height - top + 60) + 'px');
       if (!locked) {
         const y = window.scrollY;
         locked = true; root.classList.add('kb-lock'); body.classList.add('kb-lock');
@@ -5006,7 +5006,7 @@ body.kb-lock .page{position:fixed;left:0;right:0;margin:0 auto;max-width:480px;t
       const a = document.activeElement, sel = getSelection();
       if (el.contains(a) && sel.rangeCount) {
         const r = sel.getRangeAt(0).getClientRects()[0] || a.getBoundingClientRect();
-        const over = r.bottom - el.getBoundingClientRect().bottom + 12;
+        const over = r.bottom - (vv.offsetTop + vv.height - 76);
         if (over > 0) el.scrollTop += over;
       }
     } else if (locked) {
