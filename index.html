@@ -859,18 +859,21 @@ body.kb-open .page{padding-bottom:150px}
     <div id="globalMode"></div>
     <div id="acctMenu" hidden>
       <div class="acct-id" id="acctMenuId"></div>
+      <div class="acct-h">내 아카이브</div>
       <button type="button" id="acctMine">내 아카이브로 이동</button>
       <button type="button" id="acctCopy">공유 링크 복사</button>
       <button type="button" id="acctTogglePublic">공개 중 · 비공개로 전환</button>
       <div id="acctManage">
         <div class="acct-sep"></div>
         <button type="button" id="acctTrash" data-trashview>휴지통</button>
-        <button type="button" id="acctBg" data-bgbtn>배경 변경</button>
+        <button type="button" id="acctBg" data-bgbtn style="display:none">배경 변경</button>
       </div>
       <div class="acct-sep"></div>
+      <div class="acct-h">저장</div>
       <button type="button" id="acctExport" data-export>백업 파일 내보내기</button>
       <button type="button" id="acctImport" data-import>백업 파일 불러오기</button>
       <div class="acct-sep"></div>
+      <div class="acct-h">계정</div>
       <button type="button" id="acctLogout" class="danger">로그아웃</button>
       <div class="acct-sep" id="acctResetSep"></div>
       <button type="button" id="acctReset" class="danger" data-reset>초기화</button>
@@ -4110,7 +4113,7 @@ function parseSlugInput(v) {
 /* ---------- 이벤트 연결 ---------- */
 byId('acctLoginBtn').onclick = () => openGate('login', { closable: true });
 byId('acctMenuBtn').onclick = e => { e.stopPropagation(); const m = byId('acctMenu'); m.hidden = !m.hidden; };
-document.addEventListener('click', e => { if (!e.target.closest('#accountStrip')) byId('acctMenu').hidden = true; });
+document.addEventListener('click', e => { if (!e.target.closest('#accountStrip,#acctMenu')) byId('acctMenu').hidden = true; });
 byId('accountStrip').addEventListener('click', e => {
   if (e.target.closest('button, #acctMenu')) return;
   byId('acctMenu').hidden = true;
@@ -4226,6 +4229,7 @@ persist = function () {
             lastSyncToast = Date.now();
             toast('서버 저장 실패: ' + (e.message || e) + ' · 이 기기에는 저장했어요');
           }
+          clearTimeout(window.__sbRetry); window.__sbRetry = setTimeout(retryDirtySync, 10000);
         });
       }, 450);
     }
@@ -4862,6 +4866,54 @@ document.addEventListener('scroll', e => {
     if(!st || !st.classList || !st.classList.contains('week-strip')) return;
     clearTimeout(t); t = setTimeout(() => settleWeek(st), 110);
   }, true);
+})();
+</script>
+<style>
+#acctMenu{position:fixed;left:0;right:0;bottom:0;top:auto!important;z-index:60;max-height:80vh;overflow:auto;border:0;border-radius:24px 24px 0 0;padding:8px 14px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 0 0 100vmax rgba(0,0,0,.3),0 -8px 30px rgba(0,0,0,.15);clip-path:inset(-100vmax 0 0 0);animation:sheetUp .22s ease-out}
+#acctMenu::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:#ccc;margin:2px auto 8px}
+#acctMenu .acct-id{text-align:center;font-size:15px;color:var(--ink)}
+#acctMenu .acct-h{padding:12px 12px 2px;font-size:13px;font-weight:700}
+#acctMenu button{padding:12px;font-size:15px}
+@keyframes sheetUp{from{transform:translateY(100%)}}
+#catGrid,body.homeHold{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#catGrid img{-webkit-user-drag:none}
+#editBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:40;display:none;gap:8px;white-space:nowrap}
+#editBar button{padding:12px 18px;border-radius:999px;background:#fff;color:#000;font-weight:700;box-shadow:0 4px 18px rgba(0,0,0,.2)}
+body.editing #editBar{display:flex}
+body.editing .cat-card:not(.drag){animation:jig .3s ease-in-out infinite alternate}
+@keyframes jig{from{rotate:-.7deg}to{rotate:.7deg}}
+@media (prefers-reduced-motion:reduce){#acctMenu,body.editing .cat-card{animation:none!important}}
+</style>
+<div id="editBar"><button type="button" id="editBg">배경 변경</button><button type="button" id="editDone">완료</button></div>
+<script>
+(() => {
+  const $id = i => document.getElementById(i), body = document.body;
+  body.append($id('acctMenu'));
+  const canEdit = () => view.n === 'home' && !isExhibit() && !body.classList.contains('visitor') && !sheet && catMenu === null;
+  const enter = () => { body.classList.add('editing'); navigator.vibrate && navigator.vibrate(10); };
+  const leave = () => body.classList.remove('editing');
+  const skip = 'button,a,input,textarea,[contenteditable="true"],#accountStrip,#acctMenu,#authGate';
+  let t = null, x = 0, y = 0;
+  const cancel = () => clearTimeout(t);
+  document.addEventListener('pointerdown', e => {
+    cancel();
+    const hold = canEdit() && !e.target.closest(skip);
+    body.classList.toggle('homeHold', hold);
+    if (!hold) return;
+    x = e.clientX; y = e.clientY;
+    t = setTimeout(() => { enter(); noClick = true; }, 500);
+  });
+  document.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 12) cancel(); });
+  ['pointerup','pointercancel'].forEach(n => document.addEventListener(n, () => { cancel(); setTimeout(() => { noClick = false; }, 300); }));
+  document.addEventListener('contextmenu', e => { if (body.classList.contains('homeHold') && canEdit()) e.preventDefault(); });
+  // 편집 중에는 카드를 눌러도 열리지 않음
+  document.addEventListener('click', e => {
+    if (!body.classList.contains('editing')) return;
+    if (view.n !== 'home') return leave();
+    if (e.target.closest('.cat-card') && !e.target.closest('button')) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  $id('editDone').onclick = leave;
+  $id('editBg').onclick = () => { leave(); $id('acctBg').click(); };
 })();
 </script>
 </body>
