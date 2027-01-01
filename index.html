@@ -848,26 +848,30 @@ body.kb-open .page{padding-bottom:150px}
 /* 메모 설정: 아이폰 메모식 상단 팝업 */
 .sh.pop{background:transparent;display:block;overflow-y:auto;overscroll-behavior:contain}
 body:has(.sh.pop) .memo-bar-right{visibility:hidden}
-.sh.pop>div{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);right:max(16px,calc(50% - 224px));width:min(288px,calc(100vw - 32px));max-height:calc(100dvh - env(safe-area-inset-top,0px) - 24px);padding:0;background:none;display:block;overflow:visible;max-height:none;transform-origin:top right}
+.sh.pop>div{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);right:max(16px,calc(50% - 224px));width:min(248px,calc(100vw - 32px));max-height:calc(100dvh - env(safe-area-inset-top,0px) - 24px);padding:0;background:none;display:block;overflow:visible;max-height:none;transform-origin:top right}
 .sh.pop.fresh>div{animation:pm-in .22s cubic-bezier(.2,.9,.3,1.15)}
 @keyframes pm-in{from{transform:scale(.4);opacity:0}}
 @media (prefers-reduced-motion:reduce){.sh.pop.fresh>div{animation:none}}
-.pm-card,.pm-sub{background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);border:1px solid rgba(255,255,255,.7);border-radius:28px;box-shadow:0 10px 44px rgba(0,0,0,.18);padding:8px 0;color:var(--ink)}
-.pm-card.dim{opacity:.45;pointer-events:none;min-height:340px}
-.pm-sub{position:absolute;left:0;right:0;top:92px}
-.pm-tops{display:grid;grid-template-columns:repeat(3,1fr);margin:0 16px 6px;padding:8px 0 12px;border-bottom:1px solid var(--line)}
-.pm-top{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;color:inherit}
-.pm-top svg{width:26px;height:26px}
-.pm-top.on svg{fill:color-mix(in srgb,currentColor 22%,transparent)}
-.pm-row{display:flex;align-items:center;gap:14px;width:100%;min-height:48px;padding:6px 20px;text-align:left;font-size:16px;color:inherit}
+.pm-card,.pm-sub{background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);border:1px solid rgba(255,255,255,.7);border-radius:26px;box-shadow:0 10px 44px rgba(0,0,0,.18);padding:6px 0;color:var(--ink)}
+.pm-card.dim{opacity:.45;pointer-events:none;min-height:286px}
+.pm-sub{position:absolute;left:0;right:0;top:76px}
+.pm-tops{display:grid;grid-template-columns:repeat(3,1fr);margin:0 14px 4px;padding:7px 0 9px;border-bottom:1px solid var(--line)}
+.pm-top{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:inherit}
+.pm-top svg{width:22px;height:22px}
+.pm-row{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:4px 16px;text-align:left;font-size:14.5px;color:inherit}
 .pm-row:active{background:rgba(0,0,0,.06)}
-.pm-row svg{width:22px;height:22px;flex:none}
+.pm-row svg{width:20px;height:20px;flex:none}
+.pm-row b svg{width:18px;height:18px;display:block;stroke-width:2.4}
 .pm-row .pm-l{flex:1;min-width:0}
-.pm-row small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pm-row small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pm-row b{font-weight:600}
 .pm-row.r{color:#e5433d}
 .pm-head{border-bottom:1px solid var(--line);font-weight:700}
-.pm-opt i{width:22px;font-style:normal;font-weight:700;flex:none}
+.pm-row.on,.pm-row.on:active{width:calc(100% - 12px);margin:2px 6px;padding-left:10px;padding-right:10px;border-radius:14px;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.pm-row.on small{color:inherit;opacity:.7}
+.pm-top{padding:6px 0;margin:0 3px;border-radius:14px}
+.pm-top.on{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.pm-opt i{width:20px;font-style:normal;font-weight:700;flex:none}
 </style>
 </head>
 <body class="authboot">
@@ -2118,8 +2122,8 @@ function opHtml(){
     del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'
   };
   const top = (attr, ic, l, on) => `<button type="button" class="pm-top${on ? " on" : ""}" ${attr}>${sv(ic)}<span>${l}</span></button>`;
-  const row = (attr, ic, l, small, end, cls) => `<button type="button" class="pm-row ${cls || ""}" ${attr}>${sv(ic)}<span class="pm-l">${l}${small ? `<small>${esc(small)}</small>` : ""}</span><b>${end || ""}</b></button>`;
-  const opt = (attr, l, on) => `<button type="button" class="pm-row pm-opt" ${attr}><i>${on ? "✓" : ""}</i><span class="pm-l">${l}</span></button>`;
+  const row = (attr, ic, l, small, end, cls) => `<button type="button" class="pm-row ${cls || ""}" ${attr}>${sv(ic)}<span class="pm-l">${l}${small ? `<small>${esc(small)}</small>` : ""}</span><b>${end === "›" ? sv('<path d="M9 4l8 8-8 8"/>') : end === "⌄" ? sv('<path d="M4 9l8 8 8-8"/>') : end || ""}</b></button>`;
+  const opt = (attr, l, on) => `<button type="button" class="pm-row pm-opt${on ? " on" : ""}" aria-pressed="${!!on}" ${attr}><i></i><span class="pm-l">${l}</span></button>`;
   const hides = [["hT", "제목"], ["hB", cal ? "달력" : "본문"], ["hP", "사진"]];
   const hidden = hides.filter(([k]) => m[k]).map(([, l]) => l).join(", ");
   const sizes = [["", "자동"], ["s", "작게"], ["l", "크게"]];
@@ -2140,10 +2144,10 @@ function opHtml(){
           ${top("data-tgpub", isPub ? I.open : I.lock, isPub ? "공개" : "비공개", !isPub)}
         </div>
         ${cal
-          ? row('data-opsub="thumb"', I.photo, "카드 썸네일", "", "›") + row('data-opsub="size"', I.date, "달력 크기", sizes.find(([k]) => k === (m.cs || ""))[1], "›")
+          ? (m.cthumb ? row('data-opsub="thumb"', I.photo, "카드 썸네일", "", "›") : row("data-cthumbadd", I.photo, "카드 썸네일 추가")) + row('data-opsub="size"', I.date, "달력 크기", sizes.find(([k]) => k === (m.cs || ""))[1], "›")
           : row("data-calpick", I.move, "메모 이동", where, "›")}
         ${row('data-opsub="hide"', I.hide, "숨기기", hidden || "카드에서 모두 표시", "›")}
-        ${cal ? row('data-tg="dP"', I.photo, "날짜 칸에 사진 표시", "", m.dP !== false ? "✓" : "") : row('data-tg="sD"', I.date, "작성 날짜 표시", "", m.sD ? "✓" : "")}
+        ${cal ? row('data-tg="dP"', I.photo, "날짜 칸에 사진 표시", "", "", m.dP !== false ? "on" : "") : row('data-tg="sD"', I.date, "작성 날짜 표시", "", "", m.sD ? "on" : "")}
         ${row("data-delm", I.del, cal ? "캘린더 삭제" : m.p ? "기록 삭제" : "메모 삭제", "", "", "r")}
       </div>
       ${sub ? `<div class="pm-sub">${sub}</div>` : ""}
