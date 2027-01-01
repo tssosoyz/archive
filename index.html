@@ -844,6 +844,30 @@ body.kb-open .page{padding-bottom:150px}
 .cal.week .g div.on.pd{box-shadow:inset 0 0 0 3px var(--ink),0 4px 12px rgba(0,0,0,.18)}
 .cal-day-label{font-size:15px;font-weight:700;color:var(--muted);margin:22px 2px -4px}
 .cal-divider{display:none}
+
+/* 메모 설정: 아이폰 메모식 상단 팝업 */
+.sh.pop{background:transparent;display:block;overflow-y:auto;overscroll-behavior:contain}
+body:has(.sh.pop) .memo-bar-right{visibility:hidden}
+.sh.pop>div{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);right:max(16px,calc(50% - 224px));width:min(288px,calc(100vw - 32px));max-height:calc(100dvh - env(safe-area-inset-top,0px) - 24px);padding:0;background:none;display:block;overflow:visible;max-height:none;transform-origin:top right}
+.sh.pop.fresh>div{animation:pm-in .22s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes pm-in{from{transform:scale(.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sh.pop.fresh>div{animation:none}}
+.pm-card,.pm-sub{background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8);border:1px solid rgba(255,255,255,.7);border-radius:28px;box-shadow:0 10px 44px rgba(0,0,0,.18);padding:8px 0;color:var(--ink)}
+.pm-card.dim{opacity:.45;pointer-events:none;min-height:340px}
+.pm-sub{position:absolute;left:0;right:0;top:92px}
+.pm-tops{display:grid;grid-template-columns:repeat(3,1fr);margin:0 16px 6px;padding:8px 0 12px;border-bottom:1px solid var(--line)}
+.pm-top{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;color:inherit}
+.pm-top svg{width:26px;height:26px}
+.pm-top.on svg{fill:color-mix(in srgb,currentColor 22%,transparent)}
+.pm-row{display:flex;align-items:center;gap:14px;width:100%;min-height:48px;padding:6px 20px;text-align:left;font-size:16px;color:inherit}
+.pm-row:active{background:rgba(0,0,0,.06)}
+.pm-row svg{width:22px;height:22px;flex:none}
+.pm-row .pm-l{flex:1;min-width:0}
+.pm-row small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pm-row b{font-weight:600}
+.pm-row.r{color:#e5433d}
+.pm-head{border-bottom:1px solid var(--line);font-weight:700}
+.pm-opt i{width:22px;font-style:normal;font-weight:700;flex:none}
 </style>
 </head>
 <body class="authboot">
@@ -1162,7 +1186,7 @@ let state = loadState();
 let items = state.items;
 let mode = "record"; // "record" (기록 모드) | "exhibit" (전시 모드)
 let view = { n:"home" };
-let sheet = null, ytSheet = null, cf = null, pa = null, op = false, catMenu = null, lightboxMedia = null;
+let sheet = null, ytSheet = null, cf = null, pa = null, op = false, opSub = "", opFresh = false, catMenu = null, lightboxMedia = null;
 let cm = new Date(), selDay = null, recMenu = null, calAnchor = null, calPick = null, datePick = null;
 let noClick = false, mg = null, cg = null, pf = null, lf = null;
 let cropLoadedImg = null, cropDrag = null;
@@ -1438,7 +1462,7 @@ const folders = () => Object.entries(items)
 
 const memos = f => Object.entries(items)
   .filter(([,v]) => v && !v.deletedAt && v.kind === "m" && v.f === f && (!v.p || v.out) && (!isExhibit() || v.public !== false))
-  .sort((a,b) => ((a[1].o ?? 1e9) - (b[1].o ?? 1e9)) || (b[1].u - a[1].u));
+  .sort((a,b) => (!!b[1].top - !!a[1].top) || ((a[1].o ?? 1e9) - (b[1].o ?? 1e9)) || (b[1].u - a[1].u));
 
 function toast(t){
   let e = $("#toast");
@@ -2075,42 +2099,58 @@ function cardIn(id, v){
     v.text ? `<span class="body-prev">${esc(v.text)}</span>` : ""
   );
   const dateFoot = (v.sD && v.type !== "cal") ? `<div class="sub" style="margin-top:6px">${dateLbl(v.c || v.u)}</div>` : "";
-  return privBadge + (v.hP ? "" : th(id, v)) + (hd ? `<b>${hd}</b>` : "") + bodyHtml + dateFoot;
+  return privBadge + (v.hP ? "" : th(id, v)) + (v.top && !isExhibit() ? `<div class="sub">📌 고정됨</div>` : "") + (hd ? `<b>${hd}</b>` : "") + bodyHtml + dateFoot;
 }
 
 function opHtml(){
-  const m = items[view.id];
-  const row = (k, l) => `<button class="tg" data-tg="${k}"><span>${l}</span><i class="${(k === "dP" ? m[k] !== false : !!m[k]) ? "on" : ""}"></i></button>`;
-  const chip = (k, l) => `<button class="chip ${m[k] ? "on" : ""}" data-tg="${k}">${l}${m[k] ? " 숨김" : ""}</button>`;
-  const bx = p => `<svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" stroke-width="1.8">${p}</svg>`;
-  const ic1 = bx('<rect x="5" y="2" width="12" height="12" rx="2"/>');
-  const ic2 = bx('<rect x="1.5" y="2" width="8.5" height="12" rx="2"/><rect x="12" y="2" width="8.5" height="12" rx="2"/>');
-  const isPub = m.public !== false;
-  return `<div class="sh" data-cno>
-    <div>
-      <div class="sh-head">
-        <h3>${m.type === "cal" ? "캘린더 설정" : "메모 설정"}</h3>
-        <div class="sh-ctl">
-          <button class="pubpill ${isPub ? "" : "priv"}" data-tgpub aria-label="전시 공개 전환">${isPub ? '공개' : '비공개'}</button>
-          <div class="seg" role="group" aria-label="카드 크기">
-            <button class="${m.w ? "" : "on"}" ${m.w ? 'data-tg="w"' : ""} title="1칸" aria-label="1칸">${ic1}</button>
-            <button class="${m.w ? "on" : ""}" ${m.w ? "" : 'data-tg="w"'} title="2칸" aria-label="2칸">${ic2}</button>
-          </div>
+  const m = items[view.id], cal = m.type === "cal", isPub = m.public !== false;
+  const sv = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const I = {
+    one:'<rect x="5" y="4" width="14" height="16" rx="2.5"/>',
+    two:'<rect x="2.5" y="4" width="8" height="16" rx="2"/><rect x="13.5" y="4" width="8" height="16" rx="2"/>',
+    pin:'<path d="M8 3h8l-1 6 3 4H6l3-4zM12 13v8"/>',
+    lock:'<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    open:'<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.7-1.5"/>',
+    move:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    hide:'<path d="M3 3l18 18M10 5.2A10 10 0 0 1 22 12a14 14 0 0 1-3 3.6M6.5 6.8A14 14 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 4-.8"/>',
+    date:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    photo:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M4 17l5-5 4 4 3-3 4 4"/>',
+    del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'
+  };
+  const top = (attr, ic, l, on) => `<button type="button" class="pm-top${on ? " on" : ""}" ${attr}>${sv(ic)}<span>${l}</span></button>`;
+  const row = (attr, ic, l, small, end, cls) => `<button type="button" class="pm-row ${cls || ""}" ${attr}>${sv(ic)}<span class="pm-l">${l}${small ? `<small>${esc(small)}</small>` : ""}</span><b>${end || ""}</b></button>`;
+  const opt = (attr, l, on) => `<button type="button" class="pm-row pm-opt" ${attr}><i>${on ? "✓" : ""}</i><span class="pm-l">${l}</span></button>`;
+  const hides = [["hT", "제목"], ["hB", cal ? "달력" : "본문"], ["hP", "사진"]];
+  const hidden = hides.filter(([k]) => m[k]).map(([, l]) => l).join(", ");
+  const sizes = [["", "자동"], ["s", "작게"], ["l", "크게"]];
+  const where = m.p && items[m.p] ? `${items[m.p].title || "캘린더"} · ${dayTitle(m.day)}` : "캘린더에 넣기";
+
+  let sub = "";
+  const head = (ic, l) => `${row('data-opsub=""', ic, l, "", "⌄", "pm-head")}`;
+  if(opSub === "hide") sub = head(I.hide, "숨기기") + hides.map(([k, l]) => opt(`data-tg="${k}"`, l + " 숨기기", !!m[k])).join("");
+  if(opSub === "size") sub = head(I.date, "달력 크기") + sizes.map(([k, l]) => opt(`data-csz="${k}"`, l, (m.cs || "") === k)).join("");
+  if(opSub === "thumb") sub = head(I.photo, "카드 썸네일") + opt("data-cthumbadd", m.cthumb ? "썸네일 변경" : "썸네일 따로 추가") + (m.cthumb ? opt("data-cthumbdel", "썸네일 삭제") : "");
+
+  const html = `<div class="sh pop${opFresh ? " fresh" : ""}" data-cno>
+    <div role="menu" aria-label="${cal ? "캘린더 설정" : "메모 설정"}">
+      <div class="pm-card${sub ? " dim" : ""}">
+        <div class="pm-tops">
+          ${top('data-tg="w"', m.w ? I.two : I.one, m.w ? "크기 2칸" : "크기 1칸")}
+          ${top("data-optop", I.pin, m.top ? "고정 해제" : cal ? "캘린더 고정" : "메모 고정", m.top)}
+          ${top("data-tgpub", isPub ? I.open : I.lock, isPub ? "공개" : "비공개", !isPub)}
         </div>
+        ${cal
+          ? row('data-opsub="thumb"', I.photo, "카드 썸네일", "", "›") + row('data-opsub="size"', I.date, "달력 크기", sizes.find(([k]) => k === (m.cs || ""))[1], "›")
+          : row("data-calpick", I.move, "메모 이동", where, "›")}
+        ${row('data-opsub="hide"', I.hide, "숨기기", hidden || "카드에서 모두 표시", "›")}
+        ${cal ? row('data-tg="dP"', I.photo, "날짜 칸에 사진 표시", "", m.dP !== false ? "✓" : "") : row('data-tg="sD"', I.date, "작성 날짜 표시", "", m.sD ? "✓" : "")}
+        ${row("data-delm", I.del, cal ? "캘린더 삭제" : m.p ? "기록 삭제" : "메모 삭제", "", "", "r")}
       </div>
-      ${m.type === "cal" ? `<div class="grp"><div class="grp-t">달력 카드 썸네일</div><div class="btns"><button data-cthumbadd>${m.cthumb ? "썸네일 변경" : "썸네일 따로 추가"}</button>${m.cthumb ? '<button class="r" data-cthumbdel>삭제</button>' : ""}</div><div class="grp-t" style="margin-top:10px">달력 크기</div><div class="chips">${[["", "자동"], ["s", "작게"], ["l", "크게"]].map(([k, l]) => `<button class="chip ${(m.cs || "") === k ? "on" : ""}" data-csz="${k}">${l}</button>`).join("")}</div></div>` : ""}
-      ${m.type !== "cal" ? `<div class="grp"><div class="grp-t">캘린더</div>${m.p && items[m.p] ? `<div class="cal-where">${esc(items[m.p].title || "캘린더")} · ${esc(dayTitle(m.day))}${m.out ? " · 카드 모음에도 표시" : ""}</div>` : ""}<div class="btns"><button data-calpick>${m.p ? "캘린더 위치 변경" : "캘린더에 넣기"}</button></div></div>` : ""}
-      <div class="grp">
-        <div class="grp-t">카드에서 숨기기</div>
-        <div class="chips">${chip("hT", "제목")}${chip("hB", m.type === "cal" ? "달력" : "본문")}${chip("hP", "사진")}</div>
-      </div>
-      ${m.type === "cal" ? row("dP", "달력 날짜 칸에 사진 표시") : row("sD", "작성 날짜 표시하기")}
-      <div class="btns">
-        <button class="r" data-delm>${m.type === "cal" ? "캘린더 삭제" : (m.p ? "기록 삭제" : "메모 삭제")}</button>
-        <button class="p" data-cno>완료</button>
-      </div>
+      ${sub ? `<div class="pm-sub">${sub}</div>` : ""}
     </div>
   </div>`;
+  opFresh = false;
+  return html;
 }
 
 function dayThumbKey(id, m, k){
@@ -3215,7 +3255,7 @@ document.addEventListener("click", async e => {
   else if(d.fill !== undefined){ pf = { i:blks(items[view.id]).length - 1, p:1e6 }; }
   else if(d.opt !== undefined){
     flushEditor();
-    op = true;
+    op = true; opSub = ""; opFresh = true;
   }
   else if(d.tg){
     const m = items[view.id];
@@ -3800,6 +3840,7 @@ function cleanItem(v) {
     o.type = v.type === 'cal' ? 'cal' : 'note';
     o.p = idOrEmpty(v.p); o.f0 = idOrEmpty(v.f0); o.day = SAFE_DAY.test(v.day || '') ? v.day : '';
     o.title = clip(v.title, 500); o.text = clip(v.text, 300000);
+    if (/^https:\/\/(pin\.it\/|([a-z]{2,3}\.)?pinterest\.[a-z.]+\/pin\/)/i.test(v.pin || '')) o.pin = clip(v.pin, 500);
     if (Array.isArray(v.blocks)) o.blocks = v.blocks.slice(0, 3000).map(b => ({ t: (b && b.t === 'c') ? 'c' : (b && b.t === 'h') ? 'h' : (b && b.t === 'b') ? 'b' : (b && b.t === 'r') ? 'r' : 't', n: (b && b.t === 'r') ? Math.max(0, Math.min(5, Math.round(+b.n || 0))) : undefined, a: (b && (b.a === 'c' || b.a === 'r')) ? b.a : undefined, x: clip(b && b.x, 100000), d: !!(b && b.d), html: (b && typeof b.html === 'string') ? safeRichHTML(clip(b.html, 200000)) : undefined }));
     if (v.days && typeof v.days === 'object') {
       o.days = {};
@@ -3812,6 +3853,7 @@ function cleanItem(v) {
     o.thumb = v.thumb === 'none' ? 'none' : idOrEmpty(v.thumb);
     o.cthumb = safeImg(v.cthumb);
     o.cs = (v.cs === 's' || v.cs === 'l') ? v.cs : '';
+    if (v.top) o.top = true;
     return o;
   }
   if (v.kind === 'v') {
@@ -4762,6 +4804,9 @@ document.addEventListener('click', e => {
   }
   const rp = e.target.closest('[data-recplace]');
   if(rp){ const id = rp.dataset.recplace; recMenu = null; openCalPick(id); render(); return; }
+  const ops = e.target.closest('[data-opsub]');
+  if(ops && op){ opSub = ops.dataset.opsub; render(); return; }
+  if(e.target.closest('[data-optop]') && op){ const m = items[view.id]; if(m){ m.top = !m.top; persist(); render(); } return; }
   if(e.target.closest('[data-calpick]')){ op = false; openCalPick(view.id); render(); return; }
   if(e.target.closest('[data-cpout]') && calPick){
     const c = document.getElementById('cpCal'), d = document.getElementById('cpDay');
@@ -5037,5 +5082,86 @@ body.kb-lock .page{position:fixed;left:0;right:0;margin:0 auto;max-width:480px;t
 #acctMenu::before{position:sticky;top:0;z-index:2;flex:none;width:100%;height:28px;margin:0;border-radius:0;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='5'%3E%3Crect width='40' height='5' rx='2.5' fill='%23ccc'/%3E%3C/svg%3E") center/40px 5px no-repeat}
 #profDial{margin-bottom:36px}
 </style>
+<style>
+#pinDlg{border:0;border-radius:20px;padding:20px;width:min(320px,88vw);background:#fff;color:#111}
+#pinDlg::backdrop{background:rgba(0,0,0,.4)}
+#pinDlg select,#pinDlg input,#pinDlg button{width:100%;box-sizing:border-box;margin-top:10px;padding:12px;font:inherit;font-size:16px;border-radius:12px;border:1px solid #ddd;background:#fff;color:#111}
+#pinDlg button.ok{background:#111;color:#fff}
+.pin-frame{display:block;width:100%;border:0;border-radius:12px;height:360px}
+.m .pin-frame{pointer-events:none;height:300px}
+</style>
+<dialog id="pinDlg"><b>핀 저장</b><select aria-label="카테고리"></select><input placeholder="제목 (선택)" aria-label="제목"><button type="button" class="ok">저장</button><button type="button" class="no">취소</button></dialog>
+<script>
+(function(){
+  const KEY = 'pendingPin';
+  const RE = /https:\/\/(?:pin\.it\/[\w-]+|(?:[a-z]{2,3}\.|www\.)?pinterest\.(?:com|co\.kr|jp|co\.uk)\/pin\/[\w-]+)/i;
+  const q = new URLSearchParams(location.search);
+  const found = ['url','text','title','pin'].map(k => q.get(k) || '').join(' ').match(RE);
+  if (found) {
+    safeStorage.set(KEY, found[0]);
+    ['url','text','title','pin'].forEach(k => q.delete(k));
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
+  }
+  const pinId = u => (String(u).match(/\/pin\/(?:[\w-]*--)?(\d+)/) || [])[1];
+  function frame(u){
+    const id = pinId(u);
+    if (!id) return null;
+    const f = document.createElement('iframe');
+    f.className = 'pin-frame'; f.loading = 'lazy'; f.title = 'Pinterest 핀';
+    f.src = 'https://assets.pinterest.com/ext/embed.html?id=' + id;
+    return f;
+  }
+  function decorate(){
+    document.querySelectorAll('.m[data-memo]').forEach(el => {
+      const v = items[el.dataset.memo];
+      if (v && v.pin && !el.querySelector('.pin-frame')) { const f = frame(v.pin); if (f) el.append(f); }
+    });
+    const v = view.n === 'memo' && items[view.id], bl = byId('bl');
+    if (v && v.pin && RE.test(v.pin) && bl && !byId('pinBox')) {
+      const box = document.createElement('div'); box.id = 'pinBox';
+      const a = document.createElement('a');
+      a.href = v.pin; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Pinterest에서 보기';
+      const f = frame(v.pin); if (f) box.append(f);
+      box.append(a); bl.before(box);
+    }
+  }
+  const baseRender = render;
+  render = function(){ baseRender.apply(this, arguments); decorate(); };
+
+  async function resolve(u){
+    if (pinId(u)) return u;
+    try { const r = await sb.functions.invoke('resolve-pin', { body: { url: u } }); return (r.data && r.data.url) || u; }
+    catch (e) { return u; }
+  }
+  function ask(){
+    const dlg = byId('pinDlg'), sel = dlg.querySelector('select'), ok = dlg.querySelector('.ok');
+    const list = folders();
+    if (!list.length) return toast('카테고리를 먼저 만든 뒤 새로고침해 주세요');
+    sel.innerHTML = list.map(([id, f]) => `<option value="${esc(id)}">${esc(f.n)}</option>`).join('');
+    dlg.querySelector('.no').onclick = () => { safeStorage.set(KEY, ''); dlg.close(); };
+    ok.onclick = async () => {
+      ok.disabled = true;
+      try {
+        const url = await resolve(safeStorage.get(KEY));
+        await enterOwner(); // 서버 최신 내용을 먼저 받아 덮어쓰기 방지
+        const f = sel.value, now = Date.now(), id = uid();
+        if (!items[f]) throw new Error('카테고리를 다시 골라 주세요');
+        const o = Math.min(0, ...memos(f).map(([, v]) => v.o ?? 0)) - 1;
+        save(id, { kind:'m', f, type:'note', title: dlg.querySelector('input').value.trim(), text:'', blocks:[{ t:'t', x:'' }], pin:url, public:false, o, c:now, u:now });
+        safeStorage.set(KEY, ''); dlg.close();
+        view = { n:'folder', id:f }; render(); toast('핀을 저장했어요');
+      } catch (e) { toast('저장하지 못했어요: ' + (e.message || e)); }
+      ok.disabled = false;
+    };
+    dlg.showModal();
+  }
+  const t0 = Date.now();
+  const timer = setInterval(() => {
+    if (!safeStorage.get(KEY)) return clearInterval(timer);
+    if (!document.body.classList.contains('authboot') && !document.body.classList.contains('boot') && currentUser && !visitor) { clearInterval(timer); ask(); }
+    else if (Date.now() - t0 > 60000) clearInterval(timer);
+  }, 500);
+})();
+</script>
 </body>
 </html>
