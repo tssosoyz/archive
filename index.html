@@ -888,6 +888,36 @@ input.bar-title{appearance:none;-webkit-appearance:none;width:0;flex:1;min-width
 .folder-bar input.bar-title{position:absolute;left:132px;right:132px;width:calc(100% - 264px);bottom:22px}
 .today-fab{position:fixed;z-index:21;left:max(16px,calc(50% - 224px));bottom:calc(env(safe-area-inset-bottom,0px) + 18px);height:56px;padding:0 22px!important;box-shadow:0 4px 16px rgba(0,0,0,.16)!important}
 body.kb-open .today-fab{display:none}
+/* 플로팅 버튼 배경 통일 */
+.circle-btn:not(.done-btn),.acct-menu-icon,#globalMode .mode-pill:not(.exhibit),#editBar>button{background:rgba(255,255,255,.45)!important;-webkit-backdrop-filter:blur(10px) saturate(1.6)!important;backdrop-filter:blur(10px) saturate(1.6)!important;box-shadow:0 1px 8px rgba(0,0,0,.08)!important}
+.folder-bar input.bar-title{left:96px;right:96px;width:calc(100% - 192px)}
+/* 여백 8의 배수, 글자 12·14·16·24 */
+.home-page{padding:0 16px 32px}
+.memo-grid{margin:8px 16px 24px}
+.page{padding:8px 16px 48px}
+.cal-page{padding-bottom:112px}
+.page .t,.page .ro-title{font-size:24px;padding:8px 0 16px}
+.bk{gap:8px;margin-bottom:0}
+.m b{margin-bottom:8px;font-size:16px}
+.m span.body-prev{font-size:14px}
+.m .sub,.m-priv-tag{font-size:12px}
+.m .ph,.m.w .ph{gap:8px}
+.rec-list{gap:16px;margin-top:16px}
+.rec-body{padding:16px 16px 8px;font-size:16px}
+.rec-body b{font-size:16px;margin-bottom:8px}
+.rec-foot{margin:0 16px;padding:8px 0}
+.rec-empty{padding:32px 8px;font-size:14px}
+.cal-day-label{font-size:14px;margin:24px 0 0}
+.cal.week .h{padding:0 16px 8px}
+.circle-btn.pill-btn{font-size:16px;padding:0 16px}
+.today-fab{padding:0 24px!important}
+/* 설정 팝업: 폭은 그대로, 안쪽 좌우 여백만 확대 */
+.pm-card,.pm-sub{padding:8px 0}
+.pm-tops{margin:0 16px 8px;padding:8px 0}
+.pm-top{font-size:12px;margin:0}
+.pm-row{padding:8px 24px;gap:16px;min-height:40px;font-size:14px}
+.pm-row small{font-size:12px}
+.pm-row.on,.pm-row.on:active{width:calc(100% - 16px);margin:0 8px;padding-left:16px;padding-right:16px}
 </style>
 </head>
 <body class="authboot">
@@ -1670,10 +1700,9 @@ function renderFolder(a){
     <div class="float-bar folder-bar" id="folderBar">
       <div class="bar-side">
         <button type="button" class="circle-btn" data-home aria-label="뒤로"><span class="ic ic-back" aria-hidden="true"></span></button>
-        ${editable ? `<button type="button" class="circle-btn pill-btn" data-togglemulti>${multiMode ? "취소" : "선택"}</button>` : ""}
       </div>
       <input class="bar-title" id="folderBarTitle" readonly value="${esc(f.n)}" placeholder="캘린더" enterkeyhint="done" autocomplete="off">
-      ${modeSwitchHtml()}
+      ${editable ? `<button type="button" class="circle-btn pill-btn" data-togglemulti>${multiMode ? "취소" : "선택"}</button>` : `<span class="circle-spacer"></span>`}
     </div>
     ${f.desc ? `<p class="bar-desc">${esc(f.desc)}</p>` : `<div class="bar-gap"></div>`}
     ${multiMode ? `<div class="multi-select-bar"><span class="count">${multiSelected.size}개 선택</span><div style="display:flex;gap:6px"><button type="button" data-cancelmulti>취소</button><button type="button" class="danger" data-deletemulti>선택 삭제</button></div></div>` : ""}
@@ -3253,6 +3282,7 @@ document.addEventListener("click", async e => {
   else if(d.memo){
     if(suppressMemoClick){ suppressMemoClick = false; return; }
     const memoId = d.memo;
+    if(view.n === "memo" && view.id === memoId) return;   // 열려 있는 화면 자체를 누른 경우는 무시
     if(multiMode){
       if(multiSelected.has(memoId)) multiSelected.delete(memoId); else multiSelected.add(memoId);
       if(!multiSelected.size) multiMode = false;
@@ -3267,7 +3297,7 @@ document.addEventListener("click", async e => {
     flushEditor();
     const curMemo = items[view.id];
     const targetFolder = (curMemo && curMemo.f) || view.f;
-    if(view.from === "cal" && curMemo && curMemo.p && items[curMemo.p] && !items[curMemo.p].deletedAt){
+    if(curMemo && curMemo.p && items[curMemo.p] && !items[curMemo.p].deletedAt){
       selDay = curMemo.day || selDay; calAnchor = selDay;
       view = { n:"memo", id:curMemo.p, f:targetFolder };
     } else view = targetFolder ? { n:"folder", id:targetFolder } : { n:"home" };
