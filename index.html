@@ -948,6 +948,13 @@ button.cal-day-label{color:var(--ink);font:700 14px/24px inherit;font-family:inh
 .tl:last-child .tl-time::after{bottom:50%}
 .tl .rec-body{font-size:14px;line-height:24px;text-align:left}
 .tl .rec-body b{font-size:16px;line-height:24px;margin-bottom:8px}
+/* 팝업 뒤 창은 불투명하게, 그림자·점 위치 보정 */
+.pm-card,.pm-sub{background:rgba(255,255,255,.97)}
+.pm-card.dim{opacity:1;filter:brightness(.94)}
+.week-strip .week-page{padding-bottom:16px}
+.cal.week .cal-handle{margin-top:-8px;position:relative}
+.mc:not(.mc-s) .hs::after{bottom:8px}
+.cal.week .g div.has::after{bottom:6px}
 </style>
 </head>
 <body class="authboot">
