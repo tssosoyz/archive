@@ -918,6 +918,21 @@ body.kb-open .today-fab{display:none}
 .pm-row{padding:8px 24px;gap:16px;min-height:40px;font-size:14px}
 .pm-row small{font-size:12px}
 .pm-row.on,.pm-row.on:active{width:calc(100% - 16px);margin:0 8px;padding-left:16px;padding-right:16px}
+/* 타임라인 기록 + 펼치는 달력 */
+.week-strip{touch-action:pan-x}
+.cal.week .month{touch-action:none}
+.cal.week .month .g{row-gap:8px}
+.cal-handle{display:block;width:calc(100% - 32px);margin:0 16px;height:24px;padding:0;border:0;background:linear-gradient(rgba(0,0,0,.24),rgba(0,0,0,.24)) center/100% 2px no-repeat}
+button.cal-day-label{display:block;width:100%;margin:8px 0 0;padding:8px 0;background:none;border:0;text-align:center}
+.rec-list{gap:16px;margin-top:8px}
+.tl{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:stretch}
+.tl-time{position:relative;align-self:stretch;display:flex;align-items:center;padding-left:12px;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.tl-time::before{content:"";position:absolute;left:0;top:50%;margin-top:-4px;width:8px;height:8px;border-radius:50%;background:#bbb}
+.tl:not(:last-child) .tl-time::after{content:"";position:absolute;left:3px;top:50%;height:calc(100% + 16px);width:2px;background:rgba(0,0,0,.12)}
+.tl .rec{display:flex;align-items:center;gap:16px;min-height:104px;padding:16px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tl .rec>:not(.rec-body){width:48%!important;flex:none;margin:0!important;border-radius:8px}
+.tl .rec>:only-child:not(.rec-body){width:100%!important}
+.tl .rec-body{flex:1;min-width:0;padding:0;-webkit-line-clamp:4}
 </style>
 </head>
 <body class="authboot">
@@ -1728,11 +1743,12 @@ function renderMemo(a){
     const anchorKey = calAnchor || selDay || todayKey;
     const anchor = parseDay(anchorKey) || nowD;
     const calBoxHtml = `<div class="cal week${m.dP !== false ? " dp" : ""}">
-      <div class="h"><button type="button" class="cal-title-btn" data-datepick aria-label="날짜 직접 선택">${anchor.getFullYear()}년 ${anchor.getMonth() + 1}월<span class="cal-caret">▾</span></button></div>
-      <div class="week-strip">${weekStripHtml(view.id, m, anchorKey)}</div>
+      ${calOpen ? `<div class="h"><button type="button" class="cal-title-btn" data-datepick aria-label="날짜 직접 선택">${anchor.getFullYear()}년 ${anchor.getMonth() + 1}월<span class="cal-caret">▾</span></button></div>` : ""}
+      ${calOpen ? monthHtml(view.id, m, anchor) : `<div class="week-strip">${weekStripHtml(view.id, m, anchorKey)}</div>`}
+      <button type="button" class="cal-handle" data-caltoggle aria-label="${calOpen ? "달력 접기" : "달력 펼치기"}"></button>
       <button type="button" class="circle-btn pill-btn today-fab" data-today>오늘</button>
     </div>`;
-    const calTitleHtml = selDay ? `<div class="cal-day-label">${esc(dayTitle(selDay))}</div>` : "";
+    const calTitleHtml = selDay ? `<button type="button" class="cal-day-label" data-datepick>${esc(dayTitle(selDay))}</button>` : "";
     const dayNoteHtml = selDay
       ? `<div class="rec-list">${recs.length ? recs.map(([rid, rv]) => recCardHtml(rid, rv, editable, recs.length > 1)).join("") : `<div class="rec-empty">${editable ? "이 날의 기록이 없어요.<br>오른쪽 아래 ＋ 버튼으로 추가해 보세요." : "이 날의 기록이 없습니다."}</div>`}</div>${legacyMedia ? `<div class="dn">${photos(view.id, selDay)}</div>` : ""}`
       : `<div class="hint" style="margin-top:14px">날짜를 선택하면 해당 날짜의 기록을 볼 수 있습니다</div>`;
@@ -2889,14 +2905,12 @@ function migrateDays(id, m){
   });
   if(changed) persist();
 }
-function recCardHtml(id, v, editable, sortable){
+function recCardHtml(id, v){
   const hd = v.title ? `<b>${esc(v.title)}</b>` : "";
-  const body = v.text ? esc(v.text) : `<span class="rec-blank">내용 없음</span>`;
-  return `<article class="rec" data-rec="${id}">
+  return `<div class="tl"><span class="tl-time">${timeLbl(v.c || v.u)}</span><article class="rec" data-rec="${id}">
     ${th(id, v)}
-    <div class="rec-body">${hd}${body}</div>
-    <div class="rec-foot"><span>${timeLbl(v.c || v.u)}</span><span class="rec-acts">${editable && sortable ? `<button type="button" class="rec-grip" data-pid="${id}" aria-label="순서 바꾸기">${kbSvg("grip")}</button>` : ""}${editable ? `<button type="button" class="rec-more" data-recmenu="${id}" aria-label="기록 메뉴"><span class="ic ic-more" aria-hidden="true"></span></button>` : ""}</span></div>
-  </article>`;
+    ${hd || v.text ? `<div class="rec-body">${hd}${esc(v.text || "")}</div>` : ""}
+  </article></div>`;
 }
 function recMenuHtml(){
   const id = recMenu;
@@ -2922,6 +2936,53 @@ function weekStripHtml(calId, m, anchorKey){
   const ws = new Date(a.getFullYear(), a.getMonth(), a.getDate() - a.getDay());
   return [-1, 0, 1].map(i => weekPageHtml(calId, m, new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 7 * i), ds, todayKey)).join("");
 }
+function monthHtml(calId, m, a){
+  const y = a.getFullYear(), mo = a.getMonth(), ds = daySet(calId, m);
+  let g = WEEKDAYS.map(x => `<div class="d">${x}</div>`).join("") + "<i></i>".repeat(new Date(y, mo, 1).getDay());
+  for(let d = 1; d <= new Date(y, mo + 1, 0).getDate(); d++){
+    const k = key(y, mo, d), dk = m.dP !== false ? dayImg(calId, m, k) : null;
+    g += `<div data-day="${k}" class="${k === selDay ? "on" : ""} ${ds.has(k) ? "has" : ""} ${dk ? "pd" : ""}"${dk ? ` style="background-image:url(${dk})"` : ""}>${d}</div>`;
+  }
+  return `<div class="month"><div class="week-page"><div class="g">${g}</div></div></div>`;
+}
+/* 주간 ↔ 월간: 아래로 당기면 펼치고 위로 밀면 접는다 */
+let calOpen = false;
+function setCalOpen(open){
+  if(calOpen === open) return;
+  const h0 = document.querySelector(".cal.week").offsetHeight;
+  calOpen = open; render();
+  const el = document.querySelector(".cal.week");
+  if(el) el.animate([{ height:h0 + "px", overflow:"hidden" }, { height:el.offsetHeight + "px", overflow:"hidden" }], { duration:260, easing:"ease-out" });
+}
+(function(){
+  let x = null, y = 0;
+  document.addEventListener("touchstart", e => {
+    const on = e.touches.length === 1 && e.target.closest(".cal.week");
+    x = on ? e.touches[0].clientX : null; if(on) y = e.touches[0].clientY;
+  }, { passive:true });
+  document.addEventListener("touchend", e => {
+    if(x === null) return;
+    const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y; x = null;
+    if(Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(dx)) setCalOpen(dy > 0);
+    else if(calOpen && Math.abs(dx) > 48){
+      const a = parseDay(calAnchor || selDay) || new Date(), n = new Date(a.getFullYear(), a.getMonth() + (dx < 0 ? 1 : -1), 1);
+      calAnchor = key(n.getFullYear(), n.getMonth(), 1); render();
+    }
+  });
+  document.addEventListener("click", e => { if(e.target.closest("[data-caltoggle]")) setCalOpen(!calOpen); });
+  /* 기록 카드를 길게 누르면 메뉴 */
+  let t = 0, px = 0, py = 0, held = false;
+  document.addEventListener("pointerdown", e => {
+    held = false;
+    const c = e.target.closest(".tl .rec");
+    if(!c || isExhibit()) return;
+    px = e.clientX; py = e.clientY;
+    t = setTimeout(() => { held = true; recMenu = c.dataset.rec; render(); }, 500);
+  });
+  document.addEventListener("pointermove", e => { if(Math.hypot(e.clientX - px, e.clientY - py) > 10) clearTimeout(t); });
+  ["pointerup","pointercancel"].forEach(n => document.addEventListener(n, () => clearTimeout(t)));
+  window.addEventListener("click", e => { if(held){ held = false; e.stopPropagation(); e.preventDefault(); } }, true);
+})();
 function initWeekStrip(){
   const st = document.querySelector(".week-strip");
   if(st) st.scrollLeft = st.clientWidth;
@@ -3290,14 +3351,14 @@ document.addEventListener("click", async e => {
     }
     const memoObj = items[memoId];
     view = { n:"memo", id:memoId, f:(memoObj && memoObj.f) || view.id };
-    selDay = null; calAnchor = null;
+    selDay = null; calAnchor = null; calOpen = false;
     if(memoObj && memoObj.type === "cal"){ const n = new Date(); selDay = calAnchor = key(n.getFullYear(), n.getMonth(), n.getDate()); cm = new Date(n.getFullYear(), n.getMonth(), 1); }
   }
   else if(d.back !== undefined){
     flushEditor();
     const curMemo = items[view.id];
     const targetFolder = (curMemo && curMemo.f) || view.f;
-    if(curMemo && curMemo.p && items[curMemo.p] && !items[curMemo.p].deletedAt){
+    if(view.from === "cal" && curMemo && curMemo.p && items[curMemo.p] && !items[curMemo.p].deletedAt){
       selDay = curMemo.day || selDay; calAnchor = selDay;
       view = { n:"memo", id:curMemo.p, f:targetFolder };
     } else view = targetFolder ? { n:"folder", id:targetFolder } : { n:"home" };
