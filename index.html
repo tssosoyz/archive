@@ -872,6 +872,8 @@ body:has(.sh.pop) .memo-bar-right{visibility:hidden}
 .pm-top{padding:6px 0;margin:0 3px;border-radius:14px}
 .pm-top.on{background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .pm-opt i{width:20px;font-style:normal;font-weight:700;flex:none}
+#bl{outline:none;-webkit-user-select:text;user-select:text}
+#bl [contenteditable="false"]{-webkit-user-select:none;user-select:none}
 </style>
 </head>
 <body class="authboot">
@@ -1510,7 +1512,26 @@ function modeSwitchHtml(){
   </button>`;
 }
 
+/* 같은 메모를 다시 그릴 때는 보던 위치를 유지 */
 function render(){
+  const id = view.n === "memo" ? view.id : "";
+  const box = $("#app");
+  const same = !!id && !!box && box.dataset.memo === id;
+  const pg = document.querySelector(".page");
+  const top = pg ? pg.scrollTop : 0, y = window.scrollY;
+  renderView();
+  if(box) box.dataset.memo = id;
+  if(!same) return;
+  const back = () => {
+    const el = document.querySelector(".page");
+    if(el && top) el.scrollTop = top;
+    window.scrollTo(0, y);
+  };
+  back();
+  requestAnimationFrame(back);
+}
+
+function renderView(){
   const a = $("#app");
   if(!a) return;
   const globalMode = byId("globalMode");
@@ -2146,6 +2167,7 @@ function opHtml(){
         ${cal
           ? (m.cthumb ? row('data-opsub="thumb"', I.photo, "카드 썸네일", "", "›") : row("data-cthumbadd", I.photo, "카드 썸네일 추가")) + row('data-opsub="size"', I.date, "달력 크기", sizes.find(([k]) => k === (m.cs || ""))[1], "›")
           : row("data-calpick", I.move, "메모 이동", where, "›")}
+        ${cal ? "" : row("data-copyall", '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>', "전체 복사")}
         ${row('data-opsub="hide"', I.hide, "숨기기", hidden || "카드에서 모두 표시", "›")}
         ${cal ? row('data-tg="dP"', I.photo, "날짜 칸에 사진 표시", "", "", m.dP !== false ? "on" : "") : row('data-tg="sD"', I.date, "작성 날짜 표시", "", "", m.sD ? "on" : "")}
         ${row("data-delm", I.del, cal ? "캘린더 삭제" : m.p ? "기록 삭제" : "메모 삭제", "", "", "r")}
@@ -2531,12 +2553,12 @@ function blocksHtml(m){
       <div class="ro-line" style="white-space:pre-wrap">${b.html ? safeRichHTML(b.html) : (b.x === "" ? "&nbsp;" : esc(b.x))}</div>
     </div>`).join("")}</div>`;
   }
-  return `${toolbar}<div id="bl">${bs.map((b, i) => b.t === "h" ? `<div class="bk hr-bk"><hr class="memo-hr"><button type="button" class="hr-x" data-hrdel="${i}" aria-label="구분선 삭제">×</button></div>`
-    : b.t === "r" ? `<div class="bk rate-bk${alCls(b)}"><div class="stars">${starsHtml(i, b.n || 0, true)}</div><button type="button" class="hr-x" data-hrdel="${i}" aria-label="별점 삭제">×</button></div>`
+  return `${toolbar}<div id="bl" contenteditable="true" spellcheck="false">${bs.map((b, i) => b.t === "h" ? `<div class="bk hr-bk" contenteditable="false"><hr class="memo-hr"><button type="button" class="hr-x" data-hrdel="${i}" aria-label="구분선 삭제">×</button></div>`
+    : b.t === "r" ? `<div class="bk rate-bk${alCls(b)}" contenteditable="false"><div class="stars">${starsHtml(i, b.n || 0, true)}</div><button type="button" class="hr-x" data-hrdel="${i}" aria-label="별점 삭제">×</button></div>`
     : `<div class="bk${b.t === "c" && b.d ? " dd" : ""}${alCls(b)}">
-    ${b.t === "c" ? `<button class="ck${b.d ? " on" : ""}" data-ck="${i}">${b.d ? "✓" : ""}</button>` : ""}
-    ${b.t === "b" ? `<span class="bl-dot">•</span>` : ""}
-    ${b.t === "c" || b.t === "b" ? `<div class="rich-editor" contenteditable="true" data-bi="${i}" style="white-space:pre-wrap">${richValue(b)}</div>` : `<div class="rich-editor" contenteditable="true" data-bi="${i}" data-placeholder="${bs.length === 1 ? "내용을 입력하세요" : ""}" style="white-space:pre-wrap">${richValue(b)}</div>`}
+    ${b.t === "c" ? `<button contenteditable="false" class="ck${b.d ? " on" : ""}" data-ck="${i}">${b.d ? "✓" : ""}</button>` : ""}
+    ${b.t === "b" ? `<span contenteditable="false" class="bl-dot">•</span>` : ""}
+    ${b.t === "c" || b.t === "b" ? `<div class="rich-editor" data-bi="${i}" style="white-space:pre-wrap">${richValue(b)}</div>` : `<div class="rich-editor" data-bi="${i}" data-placeholder="${bs.length === 1 ? "내용을 입력하세요" : ""}" style="white-space:pre-wrap">${richValue(b)}</div>`}
   </div>`).join("")}</div>`;
 }
 
@@ -2588,7 +2610,7 @@ function afterMemo(){
   document.querySelectorAll(".bk textarea").forEach(grow);
   layoutPhotos();
   warmMemoVideos();
-  if(pf){ const t = document.querySelector(`[data-bi="${pf.i}"]`); if(t){ t.focus(); setCaretOffset(t, pf.p); } pf = null; }
+  if(pf){ const t = document.querySelector(`[data-bi="${pf.i}"]`); if(t){ focusBl(); setCaretOffset(t, pf.p); } pf = null; }
 }
 
 function layoutGrid(order, drag){
@@ -2623,6 +2645,78 @@ document.addEventListener("load", e => {
 document.addEventListener("focusin", e => {
   if(e.target.dataset && e.target.dataset.bi !== undefined) lf = { id:view.id, i:+e.target.dataset.bi };
 });
+/* 본문 전체가 하나의 입력칸(#bl), 줄은 .rich-editor */
+function edOf(n){ const el = n && (n.nodeType === 1 ? n : n.parentElement); return el ? el.closest("#bl .rich-editor") : null; }
+function curEd(){ const s = getSelection(); return s.rangeCount ? edOf(s.anchorNode) : null; }
+function focusBl(){ const b = document.querySelector('#bl[contenteditable="true"]'); if(b && document.activeElement !== b) b.focus({preventScroll:true}); }
+document.addEventListener("selectionchange", () => { const ed = curEd(); if(ed) lf = { id:view.id, i:+ed.dataset.bi }; });
+/* 여러 줄에 걸친 선택 지우기 */
+function deleteAcross(){
+  const s = getSelection(), box = document.getElementById("bl"), m = items[view.id];
+  if(!box || !m || !s.rangeCount || s.isCollapsed) return false;
+  const r = s.getRangeAt(0);
+  if(!box.contains(r.commonAncestorContainer)) return false;
+  const a = edOf(r.startContainer), z = edOf(r.endContainer);
+  if(a && a === z) return false;
+  const eds = [...box.querySelectorAll(".rich-editor")].filter(e => r.intersectsNode(e));
+  if(!eds.length) return false;
+  const first = eds[0], last = eds[eds.length - 1];
+  const part = (ed, node, off, before) => {
+    if(!ed.contains(node)) return "";
+    const x = document.createRange(); x.selectNodeContents(ed);
+    if(before) x.setEnd(node, off); else x.setStart(node, off);
+    const d = document.createElement("div"); d.appendChild(x.cloneContents()); return d.innerHTML;
+  };
+  const head = part(first, r.startContainer, r.startOffset, true);
+  const tail = part(last, r.endContainer, r.endOffset, false);
+  flushEditor();
+  const bs = blks(m), i = +first.dataset.bi, j = +last.dataset.bi;
+  bs[i].html = safeRichHTML(head + tail); bs[i].x = richText(bs[i].html);
+  bs.splice(i + 1, j - i);
+  pf = { i, p:richLen(head) };
+  m.text = plain(m); m.u = Date.now(); persist(); render();
+  return true;
+}
+document.addEventListener("compositionstart", e => { if(e.target.id === "bl") deleteAcross(); }, true);
+document.addEventListener("paste", e => { if(e.target.closest && e.target.closest("#bl")) deleteAcross(); }, true);
+document.addEventListener("beforeinput", e => {
+  if(e.target.id !== "bl") return;
+  const type = e.inputType;
+  if(!e.cancelable) return;
+  const sel = getSelection();
+  if(!sel.isCollapsed && deleteAcross()){
+    e.preventDefault();
+    if(type === "insertText" && e.data) document.execCommand("insertText", false, e.data);
+    return;
+  }
+  const ed = curEd(), m = items[view.id];
+  if(!ed || !m){ e.preventDefault(); return; }
+  const i = +ed.dataset.bi;
+  if(type === "insertParagraph" || type === "insertLineBreak"){
+    e.preventDefault();
+    const sp = caretSplit(ed); if(!sp) return;
+    flushEditor();
+    const bs = blks(m), b = bs[i], bx = richText(sp.before), ax = richText(sp.after);
+    b.x = bx; b.html = bx ? sp.before : "";
+    bs.splice(i + 1, 0, { t:b.t, x:ax, html:ax ? sp.after : "", d:false, a:b.a });
+    pf = { i:i + 1, p:0 };
+  } else if(type.startsWith("delete") && sel.isCollapsed){
+    const sp = caretSplit(ed); if(!sp) return;
+    const back = type.endsWith("Backward"), fwd = type.endsWith("Forward");
+    if(back && richLen(sp.before) === 0){ e.preventDefault(); return; }
+    if(!(fwd && richLen(sp.after) === 0)) return;
+    e.preventDefault();
+    flushEditor();
+    const bs = blks(m), b = bs[i], n = bs[i + 1];
+    if(!n) return;
+    const p = richLen(b.html || esc(b.x || ""));
+    if(n.t !== "h" && n.t !== "r"){ b.html = safeRichHTML((b.html || esc(b.x || "")) + (n.html || esc(n.x || ""))); b.x = richText(b.html); }
+    bs.splice(i + 1, 1);
+    pf = { i, p };
+  } else return;
+  m.text = plain(m); m.u = Date.now(); persist(); render();
+});
+
 /* contenteditable 블록용 캐럿·분할 헬퍼 (textarea의 selectionStart는 div에 없음) */
 function richText(html){
   const d = document.createElement("div");
@@ -2658,11 +2752,11 @@ function setCaretOffset(el, p){
 document.addEventListener("keydown", e => {
   if(e.target.id === "ti" && e.key === "Enter" && !e.isComposing && e.keyCode !== 229){
     e.preventDefault();
-    const first = document.querySelector(".rich-editor[contenteditable=true]");
-    if(first) first.focus(); else e.target.blur();
+    const first = document.querySelector("#bl .rich-editor");
+    if(first){ focusBl(); setCaretOffset(first, 0); } else e.target.blur();
     return;
   }
-  const t = e.target, bi = t.dataset && t.dataset.bi;
+  const t = e.target.id === "bl" ? curEd() : e.target, bi = t && t.dataset && t.dataset.bi;
   if(bi === undefined || e.isComposing || e.keyCode === 229) return;
   const i = +bi, m = items[view.id];
   if(!m) return;
@@ -3561,9 +3655,9 @@ document.addEventListener("mousedown", e => { if(e.target.closest(".rich-toolbar
 // URL 뒤에 공백을 입력하거나 URL을 붙여넣으면 자동으로 하이퍼링크로 변환
 let autoLinking = false;
 let richEditorPaste = false;
-document.addEventListener("paste", e => { if(e.target.closest && e.target.closest(".rich-editor[contenteditable=\"true\"]")) richEditorPaste = true; });
+document.addEventListener("paste", e => { if(e.target.closest && e.target.closest("#bl .rich-editor")) richEditorPaste = true; });
 document.addEventListener("input", e => {
-  const editor = e.target.closest && e.target.closest('.rich-editor[contenteditable="true"]');
+  const editor = e.target.closest && e.target.closest('#bl .rich-editor');
   if(!editor || autoLinking) return;
   const sel = window.getSelection();
   if(!sel || !sel.rangeCount || !sel.isCollapsed) return;
@@ -3604,9 +3698,9 @@ document.addEventListener("click", e => {
   if(!btn || btn.dataset.hltoggle !== undefined) return;
   const selectedNode = richSelection && richSelection.startContainer;
   const selectedEl = selectedNode && (selectedNode.nodeType === 1 ? selectedNode : selectedNode.parentElement);
-  const editor = selectedEl && selectedEl.closest ? selectedEl.closest(".rich-editor[contenteditable=true]") : document.querySelector(".rich-editor[contenteditable=true]");
+  const editor = selectedEl && selectedEl.closest ? selectedEl.closest("#bl .rich-editor") : document.querySelector("#bl .rich-editor");
   if(!editor) return;
-  editor.focus();
+  focusBl();
   const sel = window.getSelection();
   if(richSelection && sel){ sel.removeAllRanges(); sel.addRange(richSelection); }
   if(btn.dataset.format) document.execCommand(btn.dataset.format, false, null);
@@ -3617,9 +3711,9 @@ document.addEventListener("click", e => {
 function applyHighlight(color){
   const selectedNode = richSelection && richSelection.startContainer;
   const selectedEl = selectedNode && (selectedNode.nodeType === 1 ? selectedNode : selectedNode.parentElement);
-  const editor = selectedEl && selectedEl.closest ? selectedEl.closest(".rich-editor[contenteditable=true]") : document.querySelector(".rich-editor[contenteditable=true]");
+  const editor = selectedEl && selectedEl.closest ? selectedEl.closest("#bl .rich-editor") : document.querySelector("#bl .rich-editor");
   if(!editor) return;
-  editor.focus();
+  focusBl();
   const sel = window.getSelection();
   if(richSelection && sel){ sel.removeAllRanges(); sel.addRange(richSelection); }
   const toRgb = h => { const n = parseInt(h.slice(1), 16); return `rgb(${n >> 16 & 255},${n >> 8 & 255},${n & 255})`; };
@@ -3672,12 +3766,14 @@ document.addEventListener("input", e => {
     clampCrop();
     renderCropCanvas($("#cropCanvas"), 320);
   }
-  else if(e.target.dataset.bi !== undefined){
-    const i = +e.target.dataset.bi, m = items[view.id];
+  else if(e.target.id === "bl" || e.target.dataset.bi !== undefined){
+    const ed = e.target.id === "bl" ? curEd() : e.target;
+    if(!ed) return;
+    const i = +ed.dataset.bi, m = items[view.id];
     if(m){
       const b = blks(m)[i];
-      b.html = safeRichHTML(e.target.innerHTML);
-      b.x = e.target.innerText.replace(/\n+$/," ").trimEnd();
+      b.html = safeRichHTML(ed.innerHTML);
+      b.x = ed.innerText.replace(/\n+$/," ").trimEnd();
       m.text = plain(m); m.u = Date.now(); persist();
     }
   }
@@ -4336,7 +4432,7 @@ window.addEventListener('pagehide', flushAllBeforeLeave);
 window.addEventListener('beforeunload', flushAllBeforeLeave);
 // 모바일 키보드/한글 조합 입력의 마지막 변경도 상태에 반영한다.
 document.addEventListener('compositionend', e => {
-  const editor = e.target && e.target.closest && e.target.closest('.rich-editor[contenteditable="true"]');
+  const editor = e.target && e.target.closest && e.target.closest('#bl .rich-editor');
   if (editor) setTimeout(() => { try { flushEditor(); saveLocalDurably(!!(currentUser && !visitor && myArchive)); } catch (x) {} }, 0);
 });
 function bootNote(t) { window.__bootNote = t; }
@@ -4506,7 +4602,7 @@ document.addEventListener('click', e => {
 
 /* ---------- 메모 편집: 키보드 위 하단 바 ---------- */
 (function(){
-  const isEd = el => !!(el && el.closest && el.closest('.rich-editor[contenteditable="true"], #ti, #dt'));
+  const isEd = el => !!(el && el.closest && el.closest('#bl[contenteditable="true"], #ti, #dt'));
   const bar = () => document.getElementById('kbBar');
   let hideT = null;
 
@@ -4555,15 +4651,17 @@ document.addEventListener('click', e => {
   document.addEventListener('mousedown', keep);
 
   /* 커서가 바에 가려지지 않게 스크롤 */
-  function ensureCaret(force){
+  window.lastScrollT = window.lastScrollT || 0;
+function ensureCaret(force){
     if(!document.body.classList.contains('kb-open')) return;
     if(force !== true && performance.now() - lastScrollT < 300) return;
     const b = bar(); if(!b || b.hidden) return;
     const ae = document.activeElement; if(!isEd(ae)) return;
+  if(force !== true && !getSelection().isCollapsed) return;
     const sel = getSelection();
     let rect = null;
     if(sel && sel.rangeCount){ const rs = sel.getRangeAt(0).getClientRects(); rect = rs[0] || null; }
-    if(!rect || (!rect.height && !rect.top)) rect = ae.getBoundingClientRect();
+    if(!rect || (!rect.height && !rect.top)) rect = (curEd() || ae).getBoundingClientRect();
     const vv = window.visualViewport;
     const bottomEdge = (vv ? vv.offsetTop + vv.height : innerHeight) - (b.offsetHeight + 24);
     if(rect.bottom > bottomEdge) (document.body.classList.contains('kb-lock') ? document.querySelector('.page') : window).scrollBy(0, rect.bottom - bottomEdge + 12);
@@ -4573,7 +4671,7 @@ document.addEventListener('click', e => {
   /* 현재 블록·서식 상태를 버튼에 반영 */
   function curBlockEl(){
     const ae = document.activeElement;
-    const el = ae && ae.closest ? ae.closest('[data-bi]') : null;
+    const el = ae && ae.id === 'bl' ? curEd() : null;
     return el;
   }
   function syncState(){
@@ -4591,12 +4689,12 @@ document.addEventListener('click', e => {
   /* 서식 명령 */
   function findEditor(){
     const ae = document.activeElement;
-    let ed = ae && ae.closest ? ae.closest('.rich-editor[contenteditable="true"]') : null;
+    let ed = ae && ae.id === 'bl' ? curEd() : null;
     if(!ed){
       const n = richSelection && richSelection.startContainer;
       const el = n && (n.nodeType === 1 ? n : n.parentElement);
-      ed = el && el.closest ? el.closest('.rich-editor[contenteditable="true"]') : null;
-      if(ed){ ed.focus(); const sel = getSelection(); if(richSelection){ sel.removeAllRanges(); sel.addRange(richSelection); } }
+      ed = el && el.closest ? el.closest('#bl .rich-editor') : null;
+      if(ed){ focusBl(); const sel = getSelection(); if(richSelection){ sel.removeAllRanges(); sel.addRange(richSelection); } }
     }
     return ed;
   }
@@ -4675,7 +4773,7 @@ document.addEventListener('click', e => {
     let target = null;
     if(linkSel){
       const n = linkSel.startContainer, el = n.nodeType === 1 ? n : n.parentElement;
-      target = el && el.closest ? el.closest('.rich-editor[contenteditable="true"]') : null;
+      target = el && el.closest ? el.closest('#bl .rich-editor') : null;
     }
     if(!target){ toast('링크를 넣을 글 위치를 먼저 눌러 주세요'); return; }
     target.focus();
@@ -4811,6 +4909,12 @@ document.addEventListener('click', e => {
   const ops = e.target.closest('[data-opsub]');
   if(ops && op){ opSub = ops.dataset.opsub; render(); return; }
   if(e.target.closest('[data-optop]') && op){ const m = items[view.id]; if(m){ m.top = !m.top; persist(); render(); } return; }
+  const cp = e.target.closest('[data-copyall]');
+  if(cp && op){ const m = items[view.id]; if(m){
+    const label = cp.querySelector('.pm-l');
+    const text = [m.title, plain(m)].filter(Boolean).join('\n');
+    navigator.clipboard.writeText(text).then(() => { label.textContent = '복사됐어요'; }, () => { label.textContent = '복사하지 못했어요'; });
+  } return; }
   if(e.target.closest('[data-calpick]')){ op = false; openCalPick(view.id); render(); return; }
   if(e.target.closest('[data-cpout]') && calPick){
     const c = document.getElementById('cpCal'), d = document.getElementById('cpDay');
@@ -5054,7 +5158,7 @@ body.kb-lock .page{position:fixed;left:0;right:0;margin:0 auto;max-width:480px;t
       window.scrollTo(0, 0);
       const a = document.activeElement, sel = getSelection();
       if (el.contains(a) && sel.rangeCount) {
-        const r = sel.getRangeAt(0).getClientRects()[0] || a.getBoundingClientRect();
+        const r = sel.getRangeAt(0).getClientRects()[0] || (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).getBoundingClientRect();
         const over = r.bottom - (vv.offsetTop + vv.height - 76);
         if (over > 0) el.scrollTop += over;
       }
@@ -5069,7 +5173,7 @@ body.kb-lock .page{position:fixed;left:0;right:0;margin:0 auto;max-width:480px;t
   new MutationObserver(() => { if (locked !== (body.classList.contains('kb-open') && body.classList.contains('on-memo'))) later(); }).observe(body, {attributeFilter:['class']});
   // 잠긴 동안에는 본문 밖을 끌어 화면이 밀리지 않게 한다
   document.addEventListener('touchmove', e => {
-    if (!locked || e.target.closest('#kbBar')) return;
+    if (!locked || e.target.closest('#kbBar') || !getSelection().isCollapsed) return;
     const el = e.target.closest('.page');
     if (!el || el.scrollHeight <= el.clientHeight) e.preventDefault();
   }, {passive:false});
